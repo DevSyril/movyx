@@ -6,13 +6,13 @@ const respond = (status: number, body: unknown): HttpFetch => async () =>
 
 describe("getJson", () => {
   it("throws ApiKeyError on 401", async () => {
-    const err = await getJson("https://x", { source: "tmdb", fetch: respond(401, {}) }).catch((e: ApiError) => e);
+    const err = (await getJson("https://x", { source: "tmdb", fetch: respond(401, {}) }).catch((e: ApiError) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiKeyError);
     expect(err.source).toBe("tmdb");
   });
 
   it("throws ApiError on 500 with status", async () => {
-    const err = await getJson("https://x", { source: "rawg", fetch: respond(500, {}) }).catch((e: ApiError) => e);
+    const err = (await getJson("https://x", { source: "rawg", fetch: respond(500, {}) }).catch((e: ApiError) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err).not.toBeInstanceOf(ApiKeyError);
     expect(err.status).toBe(500);
@@ -24,7 +24,7 @@ describe("getJson", () => {
 
   it("turns a rejected fetch into ApiError with status 0", async () => {
     const failing: HttpFetch = async () => { throw new Error("offline"); };
-    const err = await getJson("https://x", { source: "tmdb", fetch: failing }).catch((e: ApiError) => e);
+    const err = (await getJson("https://x", { source: "tmdb", fetch: failing }).catch((e: ApiError) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
   });
