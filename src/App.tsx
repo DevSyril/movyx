@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Route, Routes } from "react-router";
+import { startReminderLoop } from "./nights/reminders";
 import { Nav } from "./components/Nav";
 import { HomePage } from "./pages/HomePage";
 import { SearchPage } from "./pages/SearchPage";
@@ -10,6 +12,8 @@ import { FootballPage } from "./pages/FootballPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 export default function App() {
+  useEffect(() => startReminderLoop(), []);
+
   return (
     <div className="shell">
       <Nav />
