@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, useSettings, type Settings } from "../lib/settings";
+import { ExternalLink } from "../components/ExternalLink";
 
 const KEYS: { field: keyof Settings; label: string; help: string; url: string }[] = [
   { field: "tmdbKey", label: "Clé TMDB (films, séries, émissions)", help: "Gratuite, compte TMDB → Paramètres → API.", url: "https://www.themoviedb.org/settings/api" },
@@ -64,9 +65,9 @@ export function SettingsPage() {
             </div>
             <span className="muted" style={{ fontSize: "0.85rem" }}>
               {k.help}{" "}
-              <a href={k.url} target="_blank" rel="noreferrer">
+              <ExternalLink href={k.url}>
                 Obtenir une clé
-              </a>
+              </ExternalLink>
             </span>
           </label>
         ))}

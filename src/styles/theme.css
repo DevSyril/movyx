@@ -203,3 +203,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 }
 
 .attribution { font-size: 0.78rem; color: var(--text-dim); margin-top: 24px; }
+
+.title-hero { display: grid; grid-template-columns: 260px 1fr; gap: 32px; align-items: start; }
+.title-hero__poster { width: 100%; }
+@media (max-width: 767px) {
+  .title-hero { grid-template-columns: 1fr; gap: 20px; }
+  .title-hero__poster { width: 55%; margin: 0 auto; }
+}
