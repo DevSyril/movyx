@@ -210,3 +210,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   .title-hero { grid-template-columns: 1fr; gap: 20px; }
   .title-hero__poster { width: 55%; margin: 0 auto; }
 }
+
+.watch-row { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 10px; align-items: start; }
+.watch-row__poster { width: 64px; }

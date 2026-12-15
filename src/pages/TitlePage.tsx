@@ -9,6 +9,7 @@ import { errorKind } from "../lib/http";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
 import { ExternalLink, openExternal } from "../components/ExternalLink";
 import { Icon } from "../components/Icon";
+import { WatchlistButton } from "../components/WatchlistButton";
 
 const GROUPS: { label: string; types: Provider["type"][] }[] = [
   { label: "Abonnement", types: ["flatrate"] },
@@ -124,6 +125,7 @@ export function TitlePage() {
             )}
           </div>
           <div className="row">
+            <WatchlistButton item={d} total={d.totalUnits ?? null} />
             {d.trailerUrl && (
               <button className="btn" onClick={() => openExternal(d.trailerUrl!)}>
                 <Icon name="play" size={18} /> Bande-annonce
