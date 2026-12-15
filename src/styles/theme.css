@@ -213,3 +213,25 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 
 .watch-row { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 10px; align-items: start; }
 .watch-row__poster { width: 64px; }
+
+.match {
+  display: grid;
+  grid-template-columns: 130px 1fr 64px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.match:last-child { border-bottom: 0; }
+.match__team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.match__team--home { justify-content: flex-end; text-align: right; }
+.match__score { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.match__comp { grid-column: 2 / -1; font-size: 0.75rem; margin-top: -6px; text-align: center; }
+.match__date { font-size: 0.8rem; text-transform: capitalize; }
+@media (max-width: 767px) {
+  .match { grid-template-columns: 1fr 52px 1fr; }
+  .match__date { grid-column: 1 / -1; }
+  .match__comp { grid-column: 1 / -1; }
+}
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
