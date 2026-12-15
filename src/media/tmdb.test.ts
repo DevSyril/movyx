@@ -87,4 +87,15 @@ describe("detailsTmdb", () => {
     expect(d.kind).toBe("tv");
     expect(d.totalUnits).toBe(24);
   });
+
+  it("returning series is ongoing", async () => {
+    const d = await detailsTmdb("tv", "2", "KEY", "FR", json({ id: 2, name: "S", status: "Returning Series", number_of_episodes: 20, genres: [], videos: { results: [] }, "watch/providers": { results: {} } }));
+    expect(d.ongoing).toBe(true);
+    expect(d.totalUnits).toBe(20);
+  });
+
+  it("ended series is not ongoing", async () => {
+    const d = await detailsTmdb("tv", "2", "KEY", "FR", json({ id: 2, name: "S", status: "Ended", number_of_episodes: 20, genres: [], videos: { results: [] }, "watch/providers": { results: {} } }));
+    expect(d.ongoing).toBe(false);
+  });
 });

@@ -10,6 +10,7 @@ import { KeyMissing, SourceError } from "../components/KeyMissing";
 import { ExternalLink, openExternal } from "../components/ExternalLink";
 import { Icon } from "../components/Icon";
 import { WatchlistButton } from "../components/WatchlistButton";
+import { watchTotal } from "../watchlist/progress";
 
 const GROUPS: { label: string; types: Provider["type"][] }[] = [
   { label: "Abonnement", types: ["flatrate"] },
@@ -121,11 +122,12 @@ export function TitlePage() {
             {d.totalUnits != null && (
               <p className="muted">
                 {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
+                {d.ongoing && " (en cours)"}
               </p>
             )}
           </div>
           <div className="row">
-            <WatchlistButton item={d} total={d.totalUnits ?? null} />
+            <WatchlistButton item={d} total={watchTotal(d)} />
             {d.trailerUrl && (
               <button className="btn" onClick={() => openExternal(d.trailerUrl!)}>
                 <Icon name="play" size={18} /> Bande-annonce

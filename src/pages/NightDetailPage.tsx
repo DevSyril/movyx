@@ -56,6 +56,7 @@ export function NightDetailPage() {
   const [guest, setGuest] = useState("");
   const [editing, setEditing] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const refresh = async () => {
     await refetch();
@@ -74,8 +75,14 @@ export function NightDetailPage() {
   const exportIcs = async () => {
     const path = await save({ defaultPath: `soiree-${night.id}.ics`, filters: [{ name: "Agenda", extensions: ["ics"] }] });
     if (!path) return;
-    await writeTextFile(path, toIcs(night, candidates));
-    setExported(path);
+    try {
+      await writeTextFile(path, toIcs(night, candidates));
+      setExported(path);
+      setExportError(null);
+    } catch (e) {
+      setExported(null);
+      setExportError(`Impossible d'enregistrer le fichier : ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
 
   return (
@@ -120,6 +127,7 @@ export function NightDetailPage() {
             </button>
           </div>
           {exported && <p className="muted">Fichier enregistré : {exported}</p>}
+          {exportError && <p className="notice notice--error" role="alert">{exportError}</p>}
         </div>
       )}
 

@@ -19,7 +19,7 @@ describe("toIcs", () => {
 
   it("toIcs escapes commas and semicolons", () => {
     const ics = toIcs({ ...night, title: "Film, pizza; dodo" }, [{ ref: "r", title: "A, B" }]);
-    expect(ics).toContain("SUMMARY:Film\\, pizza\; dodo\r\n");
+    expect(ics).toContain(String.raw`SUMMARY:Film\, pizza\; dodo` + "\r\n");
     expect(ics).toContain("A\\, B");
   });
 

@@ -40,13 +40,37 @@ export async function getJson<T>(
   } finally {
     clearTimeout(timer);
   }
-  if (res.status === 401 || res.status === 403) throw new ApiKeyError(opts.source, res.status);
-  if (!res.ok) throw new ApiError(opts.source, res.status);
+  if (!res.ok) {
+    const message = await errorMessage(res);
+    if (isKeyError(opts.source, res.status, message)) throw new ApiKeyError(opts.source, res.status);
+    throw new ApiError(opts.source, res.status, message);
+  }
   return (await res.json()) as T;
 }
 
-export function errorKind(e: unknown): "invalid-key" | "rate-limit" | "network" {
+async function errorMessage(res: Response): Promise<string | undefined> {
+  try {
+    const b = (await res.json()) as { message?: string; status_message?: string; detail?: string; errors?: { message?: string }[] };
+    return b.message ?? b.status_message ?? b.detail ?? b.errors?.[0]?.message;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Which responses mean "your API key is wrong", per source. */
+function isKeyError(source: Source, status: number, message?: string): boolean {
+  if (source === "anilist") return false; // AniList has no key.
+  if (status === 401 || status === 403) return true;
+  // football-data.org answers a bad X-Auth-Token with 400 "Your API token is invalid."
+  return source === "football" && status === 400 && /token/i.test(message ?? "");
+}
+
+export type ErrorKind = "invalid-key" | "rate-limit" | "not-found" | "network";
+export type FetchErrorKind = Exclude<ErrorKind, "invalid-key">;
+
+export function errorKind(e: unknown): ErrorKind {
   if (e instanceof ApiKeyError) return "invalid-key";
   if (e instanceof ApiError && e.status === 429) return "rate-limit";
+  if (e instanceof ApiError && e.status === 404) return "not-found";
   return "network";
 }

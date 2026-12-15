@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import type { FetchErrorKind } from "../lib/http";
 import { searchAll, type SourceResult } from "../media/search";
 import { useSettings } from "../lib/settings";
 import type { MediaItem, MediaKind } from "../media/types";
@@ -27,7 +28,7 @@ const GROUP_TITLE: Record<MediaKind, string> = {
 const KIND_ORDER: MediaKind[] = ["movie", "tv", "anime", "manga", "game"];
 
 function SourceNotices({ results, onRetry }: { results: SourceResult[]; onRetry: () => void }) {
-  const network = results.find((r) => r.error === "network" || r.error === "rate-limit");
+  const network = results.find((r) => r.error === "network" || r.error === "rate-limit" || r.error === "not-found");
   return (
     <div className="stack" style={{ marginBottom: 20 }}>
       {results.map((r) =>
@@ -35,7 +36,7 @@ function SourceNotices({ results, onRetry }: { results: SourceResult[]; onRetry:
           <KeyMissing key={r.source} source={r.source} invalid={r.error === "invalid-key"} />
         ) : null,
       )}
-      {network && <SourceError kind={network.error as "network" | "rate-limit"} onRetry={onRetry} />}
+      {network && <SourceError kind={network.error as FetchErrorKind} onRetry={onRetry} />}
     </div>
   );
 }

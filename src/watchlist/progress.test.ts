@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatProgress, nextProgress } from "./progress";
+import { formatProgress, nextProgress, watchTotal } from "./progress";
 
 describe("nextProgress", () => {
   it("nextProgress increments and switches to watching", () => {
@@ -33,5 +33,17 @@ describe("formatProgress", () => {
   });
   it("formats known total", () => {
     expect(formatProgress(3, 24)).toBe("3 / 24");
+  });
+});
+
+describe("watchTotal", () => {
+  it("is null for ongoing titles so progress is never capped", () => {
+    expect(watchTotal({ totalUnits: 20, ongoing: true })).toBeNull();
+  });
+  it("keeps the known total for finished titles", () => {
+    expect(watchTotal({ totalUnits: 20, ongoing: false })).toBe(20);
+  });
+  it("is null when total unknown", () => {
+    expect(watchTotal({ totalUnits: undefined })).toBeNull();
   });
 });

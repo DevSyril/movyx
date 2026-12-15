@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import type { Source } from "../media/types";
+import type { FetchErrorKind } from "../lib/http";
 
 export const SOURCE_LABEL: Record<Source, string> = {
   tmdb: "TMDB",
@@ -18,15 +19,17 @@ export function KeyMissing({ source, invalid = false }: { source: Source; invali
   );
 }
 
-export function SourceError({ kind, onRetry }: { kind: "network" | "rate-limit"; onRetry?: () => void }) {
+const ERROR_TEXT: Record<FetchErrorKind, string> = {
+  "rate-limit": "Limite gratuite atteinte, réessaie dans une minute.",
+  "not-found": "Introuvable : ce titre n'existe plus chez le fournisseur.",
+  network: "Impossible de joindre le service. Vérifie ta connexion.",
+};
+
+export function SourceError({ kind, onRetry }: { kind: FetchErrorKind; onRetry?: () => void }) {
   return (
     <div className="notice notice--error row" role="alert">
-      <span>
-        {kind === "rate-limit"
-          ? "Limite gratuite atteinte, réessaie dans une minute."
-          : "Impossible de joindre le service. Vérifie ta connexion."}
-      </span>
-      {onRetry && (
+      <span>{ERROR_TEXT[kind]}</span>
+      {onRetry && kind !== "not-found" && (
         <button className="btn" onClick={onRetry}>
           Réessayer
         </button>

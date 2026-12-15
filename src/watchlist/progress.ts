@@ -21,3 +21,9 @@ export function nextProgress(
 export function formatProgress(progress: number, total: number | null): string {
   return `${progress} / ${total ?? "?"}`;
 }
+
+/** Total to store in the watchlist: null while a title is still airing, so progress is never capped. */
+export function watchTotal(d: { totalUnits?: number | null; ongoing?: boolean }): number | null {
+  if (d.ongoing) return null;
+  return d.totalUnits ?? null;
+}

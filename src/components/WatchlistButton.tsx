@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { addEntry, getEntry, removeEntry, setStatus } from "../watchlist/repo";
+import { addEntry, getEntry, removeEntry, setStatus, setTotal } from "../watchlist/repo";
 import { STATUS_LABEL, type WatchStatus } from "../watchlist/progress";
 import type { MediaItem } from "../media/types";
 import { Icon } from "./Icon";
@@ -10,6 +11,12 @@ export function WatchlistButton({ item, total }: { item: MediaItem; total: numbe
   const { data: entry, isLoading } = useQuery({ queryKey: ["watch-entry", key], queryFn: () => getEntry(key) });
 
   const refresh = () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("watch") });
+
+  // Keep the stored total in step with the provider (new season, series now ongoing or finished).
+  useEffect(() => {
+    if (entry && entry.total !== total) void setTotal(key, total).then(refresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?.total, total]);
 
   if (isLoading) return null;
   if (!entry) {

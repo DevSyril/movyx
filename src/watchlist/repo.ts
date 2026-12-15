@@ -83,6 +83,7 @@ async function update(k: EntryKey, set: string, values: unknown[]): Promise<void
 }
 
 export const setStatus = (k: EntryKey, status: WatchStatus) => update(k, "status = $1", [status]);
+export const setTotal = (k: EntryKey, total: number | null) => update(k, "total = $1", [total]);
 export const setRating = (k: EntryKey, rating: number | null) => update(k, "rating = $1", [rating]);
 export const setProgress = (k: EntryKey, progress: number, status: WatchStatus) =>
   update(k, "progress = $1, status = $2", [progress, status]);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createNight, listNights } from "../nights/repo";
 import { formatNightDate } from "../nights/format";
 import type { Night } from "../nights/types";
@@ -20,6 +20,7 @@ function NightList({ nights }: { nights: Night[] }) {
 
 export function NightsPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ["nights"], queryFn: listNights });
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
@@ -36,6 +37,7 @@ export function NightsPage() {
           e.preventDefault();
           if (!title.trim() || !when) return;
           const id = await createNight({ title: title.trim(), startsAt: new Date(when).toISOString(), notes: "" });
+          await qc.invalidateQueries({ queryKey: ["nights"] });
           navigate(`/nights/${id}`);
         }}
       >

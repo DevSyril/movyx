@@ -1,11 +1,11 @@
-import { errorKind, type HttpFetch } from "../lib/http";
+import { errorKind, type ErrorKind, type HttpFetch } from "../lib/http";
 import type { Settings } from "../lib/settings";
 import { searchAnilist } from "./anilist";
 import { searchRawg } from "./rawg";
 import { searchTmdb } from "./tmdb";
 import type { MediaItem, Source } from "./types";
 
-export type SourceErrorKind = "missing-key" | "invalid-key" | "network" | "rate-limit";
+export type SourceErrorKind = "missing-key" | ErrorKind;
 
 export interface SourceResult {
   source: Source;

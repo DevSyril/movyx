@@ -26,6 +26,7 @@ interface TmdbDetails extends TmdbResult {
   genres?: { name: string }[];
   homepage?: string;
   number_of_episodes?: number;
+  status?: string;
   videos?: { results: { site: string; type: string; key: string; iso_639_1?: string }[] };
   "watch/providers"?: { results: Record<string, TmdbRegionProviders> };
 }
@@ -118,5 +119,6 @@ export async function detailsTmdb(
       { label: "Fiche TMDB", url: `https://www.themoviedb.org/${kind}/${id}` },
     ],
     totalUnits: kind === "tv" ? (d.number_of_episodes ?? null) : undefined,
+    ongoing: kind === "tv" ? ["Returning Series", "In Production", "Planned"].includes(d.status ?? "") : false,
   };
 }

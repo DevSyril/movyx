@@ -28,6 +28,8 @@ export interface MediaDetails extends MediaItem {
   externalLinks: { label: string; url: string }[];
   /** Episodes (séries/animes) or chapters (mangas); null = unknown/ongoing. */
   totalUnits?: number | null;
+  /** Still airing / publishing: the total may grow. */
+  ongoing?: boolean;
 }
 
 export const KIND_LABEL: Record<MediaKind, string> = {

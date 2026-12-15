@@ -53,4 +53,11 @@ describe("anilist", () => {
     expect(d.trailerUrl).toBe("https://www.youtube.com/watch?v=abc");
     expect(d.totalUnits).toBe(1100);
   });
+
+  it("releasing anime is ongoing", async () => {
+    const d = await detailsAnilist("21", gql({
+      Media: { id: 21, type: "ANIME", status: "RELEASING", title: { romaji: "OP" }, coverImage: {}, startDate: {}, genres: [], episodes: null, chapters: null, trailer: null, externalLinks: [], siteUrl: "u" },
+    }));
+    expect(d.ongoing).toBe(true);
+  });
 });

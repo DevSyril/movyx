@@ -4,7 +4,7 @@ import { useSettings } from "../lib/settings";
 import { COMPETITIONS, isFinished, listTeams, teamMatches, type Team } from "../football/footballData";
 import { follow, listFollowed, unfollow } from "../football/repo";
 import { MatchRow } from "../football/MatchList";
-import { errorKind } from "../lib/http";
+import { errorKind, type FetchErrorKind } from "../lib/http";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
 import { Icon } from "../components/Icon";
 
@@ -27,7 +27,7 @@ function TeamBlock({ team, apiKey, onRemove }: { team: Team; apiKey: string; onR
         </button>
       </div>
       {error ? (
-        errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as "network" | "rate-limit"} onRetry={() => refetch()} />
+        errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as FetchErrorKind} onRetry={() => refetch()} />
       ) : isLoading ? (
         <p className="muted">Chargement…</p>
       ) : (
@@ -57,7 +57,7 @@ function TeamPicker({ apiKey, followed, onFollow }: { apiKey: string; followed: 
         <option value="">Choisir une compétition…</option>
         {COMPETITIONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
       </select>
-      {error && (errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as "network" | "rate-limit"} />)}
+      {error && (errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as FetchErrorKind} />)}
       {isFetching && <p className="muted">Chargement…</p>}
       <div className="team-grid">
         {data.filter((t) => !followed.has(t.id)).map((t) => (

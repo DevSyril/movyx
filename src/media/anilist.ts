@@ -6,6 +6,7 @@ const ENDPOINT = "https://graphql.anilist.co";
 interface AlMedia {
   id: number;
   type: "ANIME" | "MANGA";
+  status?: string | null;
   title: { romaji?: string | null; english?: string | null };
   coverImage?: { large?: string | null };
   startDate?: { year?: number | null };
@@ -79,7 +80,7 @@ export async function trendingAnilist(f?: HttpFetch): Promise<MediaItem[]> {
 
 export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDetails> {
   const { Media: m } = await gql<{ Media: AlMedia }>(
-    `query ($id: Int) { Media(id: $id) { ${CARD_FIELDS} genres episodes chapters trailer { site id } externalLinks { site url type } siteUrl } }`,
+    `query ($id: Int) { Media(id: $id) { ${CARD_FIELDS} status genres episodes chapters trailer { site id } externalLinks { site url type } siteUrl } }`,
     { id: Number(id) },
     f,
   );
@@ -95,5 +96,6 @@ export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDe
       ...links.filter((l) => l.type === "INFO").map((l) => ({ label: l.site, url: l.url })),
     ],
     totalUnits: item.kind === "manga" ? (m.chapters ?? null) : (m.episodes ?? null),
+    ongoing: m.status === "RELEASING" || m.status === "NOT_YET_RELEASED" || m.status === "HIATUS",
   };
 }
