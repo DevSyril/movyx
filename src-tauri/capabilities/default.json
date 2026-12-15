@@ -5,6 +5,26 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "store:default",
+    "notification:default",
+    "dialog:default",
+    "sql:default",
+    "sql:allow-execute",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://api.themoviedb.org/*" },
+        { "url": "https://image.tmdb.org/*" },
+        { "url": "https://graphql.anilist.co/*" },
+        { "url": "https://graphql.anilist.co" },
+        { "url": "https://api.rawg.io/*" },
+        { "url": "https://api.football-data.org/*" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-write-text-file",
+      "allow": [{ "path": "$DOWNLOAD/**" }, { "path": "$DOCUMENT/**" }]
+    }
   ]
 }
