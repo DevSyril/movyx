@@ -1,20 +1,30 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Form, Input, DatePicker, Button, Card, List, Typography, Space, Divider } from "antd";
 import { createNight, listNights } from "../nights/repo";
 import { formatNightDate } from "../nights/format";
 import type { Night } from "../nights/types";
 
+const { Text } = Typography;
+
 function NightList({ nights }: { nights: Night[] }) {
   return (
-    <div className="stack">
-      {nights.map((n) => (
-        <Link key={n.id} to={`/nights/${n.id}`} className="panel" style={{ textDecoration: "none", display: "block" }}>
-          <strong>{n.title}</strong>
-          <div className="muted" style={{ textTransform: "capitalize" }}>{formatNightDate(n.startsAt)}</div>
-        </Link>
-      ))}
-    </div>
+    <List
+      dataSource={nights}
+      renderItem={(night) => (
+        <List.Item
+          actions={[
+            <Link key="view" to={`/nights/${night.id}`}>Voir</Link>,
+          ]}
+        >
+          <List.Item.Meta
+            title={<strong>{night.title}</strong>}
+            description={<Text type="secondary" style={{ textTransform: "capitalize" }}>{formatNightDate(night.startsAt)}</Text>}
+          />
+        </List.Item>
+      )}
+    />
   );
 }
 
@@ -22,42 +32,47 @@ export function NightsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ["nights"], queryFn: listNights });
-  const [title, setTitle] = useState("");
-  const [when, setWhen] = useState("");
+  const [form] = Form.useForm();
   const now = Date.now();
   const upcoming = data.filter((n) => new Date(n.startsAt).getTime() >= now - 4 * 3600_000);
   const past = data.filter((n) => !upcoming.includes(n)).reverse();
 
+  const onFinish = async (values: { title: string; when: string }) => {
+    const id = await createNight({ title: values.title.trim(), startsAt: new Date(values.when).toISOString(), notes: "" });
+    await qc.invalidateQueries({ queryKey: ["nights"] });
+    navigate(`/nights/${id}`);
+  };
+
   return (
-    <section className="page" style={{ maxWidth: 760 }}>
+    <div style={{ maxWidth: 760, margin: "0 auto" }}>
       <h1>Soirées ciné</h1>
-      <form
-        className="panel stack section"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!title.trim() || !when) return;
-          const id = await createNight({ title: title.trim(), startsAt: new Date(when).toISOString(), notes: "" });
-          await qc.invalidateQueries({ queryKey: ["nights"] });
-          navigate(`/nights/${id}`);
-        }}
-      >
-        <h2>Nouvelle soirée</h2>
-        <input placeholder="Nom de la soirée (ex. Nuit SF chez Léa)" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Nom de la soirée" />
-        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="Date et heure" />
-        <div>
-          <button className="btn btn--primary" type="submit" disabled={!title.trim() || !when}>Créer</button>
-        </div>
-      </form>
-      <div className="section">
-        <h2>À venir</h2>
-        {upcoming.length ? <NightList nights={upcoming} /> : <p className="muted">Aucune soirée prévue.</p>}
-      </div>
+      <Card title="Nouvelle soirée" style={{ marginBottom: 24 }}>
+        <Form form={form} onFinish={onFinish} layout="vertical">
+          <Form.Item name="title" label="Nom de la soirée" rules={[{ required: true, message: "Nom requis" }]}>
+            <Input placeholder="Nom de la soirée (ex. Nuit SF chez Léa)" />
+          </Form.Item>
+          <Form.Item name="when" label="Date et heure" rules={[{ required: true, message: "Date requise" }]}>
+            <DatePicker picker="datetime" showTime={{ format: "HH:mm" }} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item>
+            <Button type="primary" htmlType="submit" disabled={!form.getFieldValue("title") || !form.getFieldValue("when")}>
+              Créer
+            </Button>
+          </Form.Item>
+        </Form>
+      </Card>
+      <Card title="À venir" style={{ marginBottom: 16 }}>
+        {upcoming.length ? (
+          <NightList nights={upcoming} />
+        ) : (
+          <Text type="secondary">Aucune soirée prévue.</Text>
+        )}
+      </Card>
       {past.length > 0 && (
-        <div className="section">
-          <h2>Passées</h2>
+        <Card title="Passées">
           <NightList nights={past} />
-        </div>
+        </Card>
       )}
-    </section>
+    </div>
   );
 }

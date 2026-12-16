@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Input, Segmented, List, Typography, Alert, Space, Card } from "antd";
 import type { FetchErrorKind } from "../lib/http";
 import { searchAll, type SourceResult } from "../media/search";
 import { useSettings } from "../lib/settings";
 import type { MediaItem, MediaKind } from "../media/types";
 import { MediaCard } from "../components/MediaCard";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
+
+const { Text } = Typography;
 
 const FILTERS: { value: MediaKind | "all"; label: string }[] = [
   { value: "all", label: "Tout" },
@@ -30,14 +33,14 @@ const KIND_ORDER: MediaKind[] = ["movie", "tv", "anime", "manga", "game"];
 function SourceNotices({ results, onRetry }: { results: SourceResult[]; onRetry: () => void }) {
   const network = results.find((r) => r.error === "network" || r.error === "rate-limit" || r.error === "not-found");
   return (
-    <div className="stack" style={{ marginBottom: 20 }}>
+    <Space direction="vertical" style={{ width: "100%", marginBottom: 20 }}>
       {results.map((r) =>
         r.error === "missing-key" || r.error === "invalid-key" ? (
           <KeyMissing key={r.source} source={r.source} invalid={r.error === "invalid-key"} />
         ) : null,
       )}
       {network && <SourceError kind={network.error as FetchErrorKind} onRetry={onRetry} />}
-    </div>
+    </Space>
   );
 }
 
@@ -70,41 +73,48 @@ export function SearchPage() {
   }, [data, filter]);
 
   return (
-    <section className="page">
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
       <h1>Recherche</h1>
-      <input
-        type="search"
+      <Input.Search
         placeholder="Film, série, anime, manga, jeu…"
         value={text}
         onChange={(e) => setText(e.target.value)}
         autoFocus
         aria-label="Rechercher"
+        enterButton
+        style={{ width: "100%", marginBottom: 16 }}
       />
-      <div className="chips" role="group" aria-label="Filtrer par type">
-        {FILTERS.map((f) => (
-          <button key={f.value} className="chip" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        options={FILTERS.map((f) => ({ label: f.label, value: f.value }))}
+        value={filter}
+        onChange={setFilter}
+        style={{ width: "100%", marginBottom: 20 }}
+        aria-label="Filtrer par type"
+      />
 
       {data && <SourceNotices results={data} onRetry={() => refetch()} />}
-      {isFetching && <p className="muted">Recherche…</p>}
-      {enabled && data && !isFetching && groups.length === 0 && <p className="muted">Aucun résultat pour « {q} ».</p>}
-      {!enabled && <p className="muted">Tape au moins deux lettres.</p>}
+      {isFetching && <Text type="secondary">Recherche…</Text>}
+      {enabled && data && !isFetching && groups.length === 0 && <Text type="secondary">Aucun résultat pour « {q} ».</Text>}
+      {!enabled && <Text type="secondary">Tape au moins deux lettres.</Text>}
 
       {groups.map((g) => (
-        <div key={g.kind} className="section">
-          <h2>
-            {GROUP_TITLE[g.kind]} <span className="muted">({g.items.length})</span>
-          </h2>
-          <div className="grid">
-            {g.items.map((i) => (
-              <MediaCard key={`${i.source}:${i.kind}:${i.id}`} item={i} />
-            ))}
-          </div>
-        </div>
+        <Card
+          key={g.kind}
+          title={
+            <Space>
+              {GROUP_TITLE[g.kind]}
+              <Text type="secondary">({g.items.length})</Text>
+            </Space>
+          }
+          style={{ marginBottom: 16 }}
+        >
+          <List
+            grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
+            dataSource={g.items}
+            renderItem={(item) => <MediaCard key={`${item.source}:${item.kind}:${item.id}`} item={item} />}
+          />
+        </Card>
       ))}
-    </section>
+    </div>
   );
 }

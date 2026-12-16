@@ -1,5 +1,6 @@
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Card, Button, Tag, Typography, Space, Divider, Row, Col, List } from "antd";
 import { useSettings } from "../lib/settings";
 import { detailsTmdb } from "../media/tmdb";
 import { detailsAnilist } from "../media/anilist";
@@ -11,6 +12,8 @@ import { ExternalLink, openExternal } from "../components/ExternalLink";
 import { Icon } from "../components/Icon";
 import { WatchlistButton } from "../components/WatchlistButton";
 import { watchTotal } from "../watchlist/progress";
+
+const { Text } = Typography;
 
 const GROUPS: { label: string; types: Provider["type"][] }[] = [
   { label: "Abonnement", types: ["flatrate"] },
@@ -28,24 +31,24 @@ function keyFor(source: Source, s: { tmdbKey: string; rawgKey: string }) {
 function WhereToWatch({ d }: { d: MediaDetails }) {
   if (d.providers.length === 0) {
     return (
-      <p className="muted">
+      <Text type="secondary">
         {d.kind === "game"
           ? "Aucune boutique référencée pour ce jeu."
           : "Pas disponible en streaming en France pour le moment."}
-      </p>
+      </Text>
     );
   }
   return (
-    <div className="stack">
+    <Space direction="vertical" style={{ width: "100%" }}>
       {GROUPS.map((g) => {
         const list = d.providers.filter((p) => g.types.includes(p.type));
         if (list.length === 0) return null;
         return (
           <div key={g.label}>
-            <h3 className="muted" style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            <Text type="secondary" style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
               {g.label}
-            </h3>
-            <div className="row">
+            </Text>
+            <Space wrap>
               {list.map((p) => {
                 const href = p.url ?? d.providersLink;
                 const content = (
@@ -55,25 +58,23 @@ function WhereToWatch({ d }: { d: MediaDetails }) {
                   </>
                 );
                 return href ? (
-                  <ExternalLink key={p.name} href={href} className="btn">
-                    {content}
+                  <ExternalLink key={p.name} href={href}>
+                    <Button type="text">{content}</Button>
                   </ExternalLink>
                 ) : (
-                  <span key={p.name} className="btn" style={{ cursor: "default" }}>
-                    {content}
-                  </span>
+                  <Button type="text" disabled>{content}</Button>
                 );
               })}
-            </div>
+            </Space>
           </div>
         );
       })}
       {d.providersLink && (
-        <ExternalLink href={d.providersLink} className="muted">
-          Voir toutes les offres
+        <ExternalLink href={d.providersLink}>
+          <Text type="secondary">Voir toutes les offres</Text>
         </ExternalLink>
       )}
-    </div>
+    </Space>
   );
 }
 
@@ -95,64 +96,72 @@ export function TitlePage() {
     },
   });
 
-  if (settings && !key) return <section className="page"><KeyMissing source={source} /></section>;
+  if (settings && !key) return <div style={{ padding: 24 }}><KeyMissing source={source} /></div>;
   if (error) {
     const k = errorKind(error);
     return (
-      <section className="page">
+      <div style={{ padding: 24 }}>
         {k === "invalid-key" ? <KeyMissing source={source} invalid /> : <SourceError kind={k} onRetry={() => refetch()} />}
-      </section>
+      </div>
     );
   }
-  if (isLoading || !d) return <section className="page"><p className="muted">Chargement…</p></section>;
+  if (isLoading || !d) return <div style={{ padding: 24 }}><Text type="secondary">Chargement…</Text></div>;
 
   return (
-    <section className="page">
-      <div className="title-hero">
-        <div className="card__poster title-hero__poster">
-          {d.poster ? <img src={d.poster} alt="" /> : <span>{KIND_LABEL[d.kind]}</span>}
-        </div>
-        <div className="stack" style={{ gap: 16 }}>
-          <div>
-            <span className="badge">{KIND_LABEL[d.kind]}</span>
-            <h1 style={{ marginTop: 8 }}>
-              {d.title} {d.year && <span className="muted" style={{ fontWeight: 400 }}>({d.year})</span>}
-            </h1>
-            {d.genres.length > 0 && <p className="muted">{d.genres.join(" · ")}</p>}
-            {d.totalUnits != null && (
-              <p className="muted">
-                {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
-                {d.ongoing && " (en cours)"}
-              </p>
-            )}
-          </div>
-          <div className="row">
-            <WatchlistButton item={d} total={watchTotal(d)} />
-            {d.trailerUrl && (
-              <button className="btn" onClick={() => openExternal(d.trailerUrl!)}>
-                <Icon name="play" size={18} /> Bande-annonce
-              </button>
-            )}
-          </div>
-          {d.overview && <p style={{ maxWidth: 720 }}>{d.overview}</p>}
-          <div className="panel">
-            <h2>{d.kind === "game" ? "Où l'acheter" : "Où regarder"}</h2>
-            <WhereToWatch d={d} />
-          </div>
-          {d.externalLinks.length > 0 && (
-            <div className="row">
-              {d.externalLinks.map((l) => (
-                <ExternalLink key={l.url} href={l.url} className="btn btn--ghost">
-                  <Icon name="external" size={16} /> {l.label}
-                </ExternalLink>
-              ))}
-            </div>
-          )}
-          {source === "tmdb" && (
-            <p className="attribution">Données fournies par TMDB. Disponibilités : JustWatch.</p>
-          )}
-        </div>
-      </div>
-    </section>
+    <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+      <Card>
+        <Row gutter={[24, 16]}>
+          <Col xs={24} sm={24} md={8} lg={6}>
+            <Card style={{ textAlign: "center" }}>
+              {d.poster ? (
+                <img src={d.poster} alt="" style={{ width: "100%", borderRadius: 8 }} />
+              ) : (
+                <div style={{ height: 300, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg-raised)", borderRadius: 8 }}>
+                  <Text type="secondary">{KIND_LABEL[d.kind]}</Text>
+                </div>
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} sm={24} md={16} lg={18}>
+            <Space direction="vertical" style={{ width: "100%", alignItems: "flex-start" }}>
+              <Tag color="gold">{KIND_LABEL[d.kind]}</Tag>
+              <Typography.Title level={2}>{d.title} {d.year && <Text type="secondary" style={{ fontWeight: 400 }}>({d.year})</Text>}</Typography.Title>
+              {d.genres.length > 0 && <Text type="secondary">{d.genres.join(" · ")}</Text>}
+              {d.totalUnits != null && (
+                <Text type="secondary">
+                  {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
+                  {d.ongoing && " (en cours)"}
+                </Text>
+              )}
+              <Space>
+                <WatchlistButton item={d} total={watchTotal(d)} />
+                {d.trailerUrl && (
+                  <Button onClick={() => openExternal(d.trailerUrl!)}><Icon name="play" /> Bande-annonce</Button>
+                )}
+              </Space>
+              {d.overview && <Text style={{ maxWidth: 720 }}>{d.overview}</Text>}
+              <Divider />
+              <Typography.Title level={4}>{d.kind === "game" ? "Où l'acheter" : "Où regarder"}</Typography.Title>
+              <WhereToWatch d={d} />
+              {d.externalLinks.length > 0 && (
+                <>
+                  <Divider />
+                  <Space wrap>
+                    {d.externalLinks.map((l) => (
+                      <ExternalLink key={l.url} href={l.url}>
+                        <Button type="text"><Icon name="external" /> {l.label}</Button>
+                      </ExternalLink>
+                    ))}
+                  </Space>
+                </>
+              )}
+              {source === "tmdb" && (
+                <Text type="secondary" style={{ marginTop: 16 }}>Données fournies par TMDB. Disponibilités : JustWatch.</Text>
+              )}
+            </Space>
+          </Col>
+        </Row>
+      </Card>
+    </div>
   );
 }

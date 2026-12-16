@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Form, Input, Select, Button, Card, Typography, Space } from "antd";
 import { DEFAULT_SETTINGS, useSettings, type Settings } from "../lib/settings";
 import { ExternalLink } from "../components/ExternalLink";
+
+const { Text } = Typography;
 
 const KEYS: { field: keyof Settings; label: string; help: string; url: string }[] = [
   { field: "tmdbKey", label: "Clé TMDB (films, séries, émissions)", help: "Gratuite, compte TMDB → Paramètres → API.", url: "https://www.themoviedb.org/settings/api" },
@@ -17,81 +20,57 @@ const REGIONS = [
 
 export function SettingsPage() {
   const { settings, save } = useSettings();
-  const [form, setForm] = useState<Settings>(DEFAULT_SETTINGS);
-  const [shown, setShown] = useState<Partial<Record<keyof Settings, boolean>>>({});
+  const [form] = Form.useForm();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (settings) setForm(settings);
-  }, [settings]);
+    if (settings) form.setFieldsValue(settings);
+  }, [settings, form]);
 
-  const update = (field: keyof Settings, value: string) => {
-    setForm((f) => ({ ...f, [field]: value.trim() }));
-    setSaved(false);
+  const onFinish = async (values: Settings) => {
+    await save(values);
+    setSaved(true);
   };
 
   return (
-    <section className="page" style={{ maxWidth: 640 }}>
+    <div style={{ maxWidth: 640, margin: "0 auto" }}>
       <h1>Réglages</h1>
-      <p className="muted">
+      <Text type="secondary" style={{ display: "block", marginBottom: 24 }}>
         Les clés restent sur cet appareil. AniList (animes, mangas) ne demande pas de clé.
-      </p>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await save(form);
-          setSaved(true);
-        }}
-      >
-        {KEYS.map((k) => (
-          <label key={k.field} className="stack" style={{ gap: 6 }}>
-            <strong>{k.label}</strong>
-            <div className="row" style={{ flexWrap: "nowrap" }}>
-              <input
-                type={shown[k.field] ? "text" : "password"}
-                value={form[k.field]}
-                onChange={(e) => update(k.field, e.target.value)}
+      </Text>
+      <Card>
+        <Form form={form} onFinish={onFinish} layout="vertical">
+          {KEYS.map((k) => (
+            <Form.Item key={k.field} label={k.label} name={k.field} rules={[{ required: false }]}>
+              <Input.Password
                 autoComplete="off"
                 spellCheck={false}
+                toggleVisibility
               />
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setShown((s) => ({ ...s, [k.field]: !s[k.field] }))}
-              >
-                {shown[k.field] ? "Masquer" : "Afficher"}
-              </button>
-            </div>
-            <span className="muted" style={{ fontSize: "0.85rem" }}>
-              {k.help}{" "}
-              <ExternalLink href={k.url}>
-                Obtenir une clé
-              </ExternalLink>
-            </span>
-          </label>
-        ))}
-        <label className="stack" style={{ gap: 6 }}>
-          <strong>Pays pour « Où regarder »</strong>
-          <select value={form.region} onChange={(e) => update("region", e.target.value)}>
-            {REGIONS.map((r) => (
-              <option key={r.code} value={r.code}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="row">
-          <button type="submit" className="btn btn--primary">
-            Enregistrer
-          </button>
-          {saved && <span className="muted">Enregistré.</span>}
-        </div>
-      </form>
-      <p className="attribution">
+              <Text type="secondary" style={{ fontSize: "0.85rem", display: "block", marginTop: 4 }}>
+                {k.help}{" "}
+                <ExternalLink href={k.url}>Obtenir une clé</ExternalLink>
+              </Text>
+            </Form.Item>
+          ))}
+          <Form.Item name="region" label="Pays pour « Où regarder »">
+            <Select
+              options={REGIONS.map((r) => ({ label: r.label, value: r.code }))}
+              style={{ width: "100%" }}
+            />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button type="primary" htmlType="submit">Enregistrer</Button>
+              {saved && <Text type="secondary">Enregistré.</Text>}
+            </Space>
+          </Form.Item>
+        </Form>
+      </Card>
+      <Text type="secondary" style={{ display: "block", marginTop: 16 }}>
         Données fournies par TMDB. Disponibilités : JustWatch. Animes et mangas : AniList. Jeux : RAWG.
         Football : football-data.org. Movyx n'est ni approuvé ni certifié par ces services.
-      </p>
-    </section>
+      </Text>
+    </div>
   );
 }
