@@ -1,4 +1,5 @@
-import { NavLink } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { Menu } from "antd";
 import { Icon, type IconName } from "./Icon";
 
 export const navItems: { to: string; label: string; icon: IconName }[] = [
@@ -11,22 +12,28 @@ export const navItems: { to: string; label: string; icon: IconName }[] = [
 ];
 
 export function Nav() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const items = navItems.map((item) => ({
+    key: item.to,
+    label: (
+      <>
+        <Icon name={item.icon} style={{ marginRight: 8 }} />
+        <span>{item.label}</span>
+      </>
+    ),
+  }));
+
   return (
-    <nav className="nav" aria-label="Navigation principale">
-      <div className="nav__brand">
-        Movyx
-      </div>
-      {navItems.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.to === "/"}
-          className={({ isActive }) => "nav__link" + (isActive ? " is-active" : "")}
-        >
-          <Icon name={item.icon} />
-          <span>{item.label}</span>
-        </NavLink>
-      ))}
-    </nav>
+    <Menu
+      mode="inline"
+      theme="dark"
+      items={items}
+      selectedKeys={[location.pathname]}
+      onClick={(info) => navigate(info.key as string)}
+      role="navigation"
+      aria-label="Navigation principale"
+    />
   );
 }
