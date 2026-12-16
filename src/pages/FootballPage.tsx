@@ -1,25 +1,95 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, Select, List, Button, Space, Typography, Divider, Alert, Spin } from "antd";
+import { Card, Select, Table, Button, Space, Typography, Divider, Empty, Skeleton } from "antd";
+import type { ColumnType } from "antd/es/table";
+type TableColumn<T> = ColumnType<T>;
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 import { useSettings } from "../lib/settings";
-import { COMPETITIONS, isFinished, listTeams, teamMatches, type Team } from "../football/footballData";
+import { COMPETITIONS, isFinished, listTeams, teamMatches, type Team, type Match } from "../football/footballData";
 import { follow, listFollowed, unfollow } from "../football/repo";
-import { MatchRow } from "../football/MatchList";
 import { errorKind, type FetchErrorKind } from "../lib/http";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
 import { Icon } from "../components/Icon";
 
-const { Text } = Typography;
+const fmt = (iso: string) =>
+  new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+const matchColumns: TableColumn<Match>[] = [
+  {
+    title: "Date",
+    key: "utcDate",
+    dataIndex: "utcDate",
+    sorter: (a: Match, b: Match) => a.utcDate.localeCompare(b.utcDate),
+    render: (_: unknown, m: Match) => <Text type="secondary">{fmt(m.utcDate)}</Text>,
+  },
+  {
+    title: "Domicile",
+    key: "home",
+    dataIndex: "home",
+    sorter: (a: Match, b: Match) => a.home.name.localeCompare(b.home.name),
+    render: (_: unknown, m: Match) => (
+      <Space>
+        <Text strong>{m.home.name}</Text>
+        {m.home.crest && <img src={m.home.crest} alt="" width={20} height={20} />}
+      </Space>
+    ),
+  },
+  {
+    title: "Score",
+    key: "score",
+    dataIndex: "score",
+    render: (_: unknown, m: Match) => <Text strong>{isFinished(m) ? `${m.score.home ?? "-"} – ${m.score.away ?? "-"}` : "vs"}</Text>,
+  },
+  {
+    title: "Extérieur",
+    key: "away",
+    dataIndex: "away",
+    sorter: (a: Match, b: Match) => a.away.name.localeCompare(b.away.name),
+    render: (_: unknown, m: Match) => (
+      <Space>
+        {m.away.crest && <img src={m.away.crest} alt="" width={20} height={20} />}
+        <Text strong>{m.away.name}</Text>
+      </Space>
+    ),
+  },
+  {
+    title: "Compétition",
+    key: "competition",
+    dataIndex: "competition",
+    sorter: (a: Match, b: Match) => a.competition.localeCompare(b.competition),
+    render: (_: unknown, m: Match) => <Text type="secondary">{m.competition}</Text>,
+  },
+];
 
 function TeamBlock({ team, apiKey, onRemove }: { team: Team; apiKey: string; onRemove: () => void }) {
   const { data = [], error, refetch, isLoading } = useQuery({
     queryKey: ["matches", team.id, apiKey],
     queryFn: () => teamMatches(team.id, apiKey),
   });
-  const upcoming = data.filter((m) => !isFinished(m)).slice(0, 5);
-  const results = data.filter(isFinished).reverse().slice(0, 5);
+  const upcoming = data.filter((m) => !isFinished(m));
+  const results = data.filter(isFinished).reverse();
+
+  const renderEmpty = (description: string) => (
+    <Empty description={description} image={Empty.PRESENTED_IMAGE_SIMPLE} style={{ margin: "16px 0" }} />
+  );
+
+  if (error) {
+    return (
+      <Card
+        title={
+          <Space>
+            {team.crest && <img src={team.crest} alt="" width={28} height={28} />}
+            <Text strong>{team.name}</Text>
+            <Button type="text" danger icon={<Icon name="trash" />} aria-label={`Ne plus suivre ${team.name}`} onClick={onRemove} />
+          </Space>
+        }
+        style={{ marginBottom: 16 }}
+      >
+        {errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as FetchErrorKind} onRetry={() => refetch()} />}
+      </Card>
+    );
+  }
 
   return (
     <Card
@@ -32,39 +102,39 @@ function TeamBlock({ team, apiKey, onRemove }: { team: Team; apiKey: string; onR
       }
       style={{ marginBottom: 16 }}
     >
-      {error ? (
-        errorKind(error) === "invalid-key" ? (
-          <KeyMissing source="football" invalid />
-        ) : (
-          <SourceError kind={errorKind(error) as FetchErrorKind} onRetry={() => refetch()} />
-        )
-      ) : isLoading ? (
-        <Spin tip="Chargement…" />
+      {isLoading ? (
+        <>
+          <Title level={5} style={{ marginBottom: 8 }}>Prochains matchs</Title>
+          <Skeleton active avatar={false} paragraph={{ rows: 5 }} />
+          <Divider />
+          <Title level={5} style={{ marginBottom: 8 }}>Derniers résultats</Title>
+          <Skeleton active avatar={false} paragraph={{ rows: 5 }} />
+        </>
       ) : (
         <>
           <Title level={5} style={{ marginBottom: 8 }}>Prochains matchs</Title>
-          <List
-            dataSource={upcoming}
-            renderItem={(match) => (
-              <List.Item>
-                <MatchRow m={match} />
-              </List.Item>
-            )}
-          >
-            {upcoming.length === 0 && <Text type="secondary">Aucun match dans les 30 prochains jours.</Text>}
-          </List>
+          {upcoming.length === 0 ? (
+            renderEmpty("Aucun match dans les 30 prochains jours.")
+          ) : (
+            <Table
+              columns={matchColumns}
+              dataSource={upcoming}
+              rowKey="id"
+              pagination={{ pageSize: 5, showSizeChanger: false }}
+            />
+          )}
           <Divider />
           <Title level={5} style={{ marginBottom: 8 }}>Derniers résultats</Title>
-          <List
-            dataSource={results}
-            renderItem={(match) => (
-              <List.Item>
-                <MatchRow m={match} />
-              </List.Item>
-            )}
-          >
-            {results.length === 0 && <Text type="secondary">Aucun résultat récent.</Text>}
-          </List>
+          {results.length === 0 ? (
+            renderEmpty("Aucun résultat récent.")
+          ) : (
+            <Table
+              columns={matchColumns}
+              dataSource={results}
+              rowKey="id"
+              pagination={{ pageSize: 5, showSizeChanger: false }}
+            />
+          )}
         </>
       )}
     </Card>
@@ -80,6 +150,8 @@ function TeamPicker({ apiKey, followed, onFollow }: { apiKey: string; followed: 
     staleTime: 24 * 3600_000,
   });
 
+  const availableTeams = data.filter((t) => !followed.has(t.id));
+
   return (
     <Card title="Suivre une équipe" style={{ marginBottom: 16 }}>
       <Select
@@ -91,25 +163,39 @@ function TeamPicker({ apiKey, followed, onFollow }: { apiKey: string; followed: 
         aria-label="Compétition"
       />
       {error && (errorKind(error) === "invalid-key" ? <KeyMissing source="football" invalid /> : <SourceError kind={errorKind(error) as FetchErrorKind} />)}
-      {isFetching && <Spin tip="Chargement…" />}
-      <List
-        grid={{ xs: 1, sm: 2, md: 3, lg: 4 }}
-        dataSource={data.filter((t) => !followed.has(t.id))}
-        renderItem={(team) => (
-          <List.Item
-            actions={[
-              <Button type="text" icon={<Icon name="plus" />} onClick={() => onFollow(team)}>Suivre</Button>,
-            ]}
-          >
-            <List.Item.Meta
-              avatar={team.crest ? <img src={team.crest} alt="" /> : null}
-              title={team.name}
-            />
-          </List.Item>
-        )}
-      >
-        {data.filter((t) => !followed.has(t.id)).length === 0 && <Text type="secondary">Aucune équipe disponible.</Text>}
-      </List>
+      {isFetching ? (
+        <Skeleton active avatar={true} paragraph={{ rows: 4 }} />
+      ) : availableTeams.length === 0 ? (
+        <Empty description="Aucune équipe disponible." image={Empty.PRESENTED_IMAGE_SIMPLE} style={{ margin: "16px 0" }} />
+      ) : (
+        <Table
+          columns={[
+            {
+              title: "Équipe",
+              key: "name",
+              dataIndex: "name",
+              sorter: (a: Team, b: Team) => a.name.localeCompare(b.name),
+              render: (_, team: Team) => (
+                <Space>
+                  {team.crest && <img src={team.crest} alt="" width={28} height={28} />}
+                  <Text strong>{team.name}</Text>
+                </Space>
+              ),
+            },
+            {
+              title: "Action",
+              key: "action",
+              dataIndex: "action",
+              render: (_: unknown, team: Team) => (
+                <Button type="text" icon={<Icon name="plus" />} onClick={() => onFollow(team)}>Suivre</Button>
+              ),
+            },
+          ]}
+          dataSource={availableTeams}
+          rowKey="id"
+          pagination={{ pageSize: 10, showSizeChanger: true }}
+        />
+      )}
     </Card>
   );
 }
@@ -117,7 +203,7 @@ function TeamPicker({ apiKey, followed, onFollow }: { apiKey: string; followed: 
 export function FootballPage() {
   const { settings } = useSettings();
   const qc = useQueryClient();
-  const { data: teams = [] } = useQuery({ queryKey: ["followed"], queryFn: listFollowed });
+  const { data: teams = [], isLoading: teamsLoading } = useQuery({ queryKey: ["followed"], queryFn: listFollowed });
   const refresh = () => qc.invalidateQueries({ queryKey: ["followed"] });
 
   if (settings && !settings.footballKey) {
@@ -133,9 +219,16 @@ export function FootballPage() {
   return (
     <div style={{ maxWidth: 860, margin: "0 auto" }}>
       <h1>Foot</h1>
-      {teams.length === 0 && <Text type="secondary">Tu ne suis encore aucune équipe.</Text>}
-      {key && teams.map((t) => <TeamBlock key={t.id} team={t} apiKey={key} onRemove={async () => { await unfollow(t.id); await refresh(); }} />)}
-      {key && <TeamPicker apiKey={key} followed={new Set(teams.map((t) => t.id))} onFollow={async (t) => { await follow(t); await refresh(); }} />}
+      {teamsLoading ? (
+        <Skeleton active avatar={false} paragraph={{ rows: 3 }} />
+      ) : teams.length === 0 ? (
+        <Empty description="Tu ne suis encore aucune équipe." image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      ) : (
+        <>
+          {key && teams.map((t) => <TeamBlock key={t.id} team={t} apiKey={key} onRemove={async () => { await unfollow(t.id); await refresh(); }} />)}
+          {key && <TeamPicker apiKey={key} followed={new Set(teams.map((t) => t.id))} onFollow={async (t) => { await follow(t); await refresh(); }} />}
+        </>
+      )}
       <Text type="secondary" style={{ display: "block", marginTop: 16 }}>Données : football-data.org. Diffusion : consulte le diffuseur officiel.</Text>
     </div>
   );

@@ -1,12 +1,13 @@
+import React from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Card, List, Typography, Space, Alert, Button } from "antd";
+import { Card, List, Typography, Space, Empty, Skeleton, message } from "antd";
 import { useSettings } from "../lib/settings";
 import { trendingTmdb, upcomingTmdb } from "../media/tmdb";
 import { trendingAnilist } from "../media/anilist";
 import { listNights } from "../nights/repo";
-import { listWatchlist } from "../watchlist/repo";
+import { listWatchlist, type WatchEntry } from "../watchlist/repo";
 import { listFollowed } from "../football/repo";
 import { isFinished, teamMatches, type Match } from "../football/footballData";
 import { MatchRow } from "../football/MatchList";
@@ -33,7 +34,7 @@ function MediaRow({ source, needsKey, query }: { source: Source; needsKey: boole
     const k = errorKind(query.error);
     return k === "invalid-key" ? <KeyMissing source={source} invalid /> : <SourceError kind={k} onRetry={() => query.refetch()} />;
   }
-  if (query.isLoading) return <Text type="secondary">Chargement…</Text>;
+  if (query.isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 2 }} />;
   return (
     <List
       grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
@@ -43,7 +44,8 @@ function MediaRow({ source, needsKey, query }: { source: Source; needsKey: boole
   );
 }
 
-function WatchingRow({ items }: { items: MediaItem[] }) {
+function WatchingRow({ items, isLoading }: { items: WatchEntry[]; isLoading: boolean }) {
+  if (isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 2 }} />;
   return (
     <List
       grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
@@ -59,7 +61,8 @@ function WatchingRow({ items }: { items: MediaItem[] }) {
   );
 }
 
-function MatchRowWrapper({ matches }: { matches: Match[] }) {
+function MatchRowWrapper({ matches, isLoading }: { matches: Match[]; isLoading: boolean }) {
+  if (isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 3 }} />;
   return (
     <List
       dataSource={matches}
@@ -70,6 +73,7 @@ function MatchRowWrapper({ matches }: { matches: Match[] }) {
 
 export function HomePage() {
   const { settings } = useSettings();
+  const navigate = useNavigate();
   const tmdbKey = settings?.tmdbKey ?? "";
   const footballKey = settings?.footballKey ?? "";
 
@@ -94,18 +98,17 @@ export function HomePage() {
     .slice(0, 5);
   const noKeys = settings && !settings.tmdbKey && !settings.rawgKey && !settings.footballKey;
 
+  // Show welcome message once when no keys configured
+  // Using a ref to track if already shown
+  const shownRef = React.useRef(false);
+  if (noKeys && !shownRef.current) {
+    shownRef.current = true;
+    message.info("Bienvenue ! Ajoute tes clés gratuites dans les Réglages pour les films, séries, jeux et le foot.", 8);
+  }
+
   return (
     <div style={{ maxWidth: 1400, margin: "0 auto" }}>
       <h1>Ce soir, on regarde quoi ?</h1>
-      {noKeys && (
-        <Alert
-          message="Bienvenue ! Ajoute tes clés gratuites dans les Réglages pour les films, séries, jeux et le foot."
-          description={<Link to="/settings">Ouvrir les Réglages</Link>}
-          type="info"
-          showIcon
-          style={{ marginBottom: 24 }}
-        />
-      )}
 
       <Section
         title="Prochaine soirée"
@@ -114,22 +117,28 @@ export function HomePage() {
         {next ? (
           <Card
             style={{ borderColor: "var(--accent)" }}
-            cover={<a href={`/nights/${next.id}`} style={{ textDecoration: "none", color: "inherit" }}><strong>{next.title}</strong></a>}
+            onClick={() => navigate(`/nights/${next.id}`)}
+            cover={<strong>{next.title}</strong>}
           >
             <Text type="secondary" style={{ textTransform: "capitalize" }}>
               {formatNightDate(next.startsAt)}
             </Text>
           </Card>
         ) : (
-          <Text type="secondary">
-            Aucune soirée prévue. <Link to="/nights" style={{ color: "var(--accent)" }}>En organiser une</Link>
-          </Text>
+          <Empty
+            description={
+              <>
+                Aucune soirée prévue. <Link to="/nights" style={{ color: "var(--accent)" }}>En organiser une</Link>
+              </>
+            }
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          />
         )}
       </Section>
 
       {(watching.data?.length ?? 0) > 0 && (
         <Section title="En cours">
-          <WatchingRow items={watching.data!} />
+          <WatchingRow items={watching.data!} isLoading={watching.isLoading} />
         </Section>
       )}
 
@@ -147,11 +156,7 @@ export function HomePage() {
 
       {footballKey && (teams.data?.length ?? 0) > 0 && (
         <Section title="Prochains matchs" action={<Link to="/football">Foot</Link>}>
-          {nextMatches.length ? (
-            <MatchRowWrapper matches={nextMatches} />
-          ) : (
-            <Text type="secondary">Aucun match à venir.</Text>
-          )}
+          <MatchRowWrapper matches={nextMatches} isLoading={matchQueries.some((q) => q.isLoading)} />
         </Section>
       )}
 

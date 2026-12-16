@@ -1,12 +1,13 @@
-import { useState } from "react";
+import dayjs from "dayjs";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Form, Input, DatePicker, Button, Card, List, Typography, Space, Divider } from "antd";
+import { Form, Input, DatePicker, Button, Card, List, Typography } from "antd";
 import { createNight, listNights } from "../nights/repo";
 import { formatNightDate } from "../nights/format";
 import type { Night } from "../nights/types";
 
 const { Text } = Typography;
+const DATETIME_PICKER = "datetime" as const;
 
 function NightList({ nights }: { nights: Night[] }) {
   return (
@@ -37,8 +38,8 @@ export function NightsPage() {
   const upcoming = data.filter((n) => new Date(n.startsAt).getTime() >= now - 4 * 3600_000);
   const past = data.filter((n) => !upcoming.includes(n)).reverse();
 
-  const onFinish = async (values: { title: string; when: string }) => {
-    const id = await createNight({ title: values.title.trim(), startsAt: new Date(values.when).toISOString(), notes: "" });
+  const onFinish = async (values: { title: string; when: dayjs.Dayjs }) => {
+    const id = await createNight({ title: values.title.trim(), startsAt: values.when.toISOString(), notes: "" });
     await qc.invalidateQueries({ queryKey: ["nights"] });
     navigate(`/nights/${id}`);
   };
@@ -52,7 +53,7 @@ export function NightsPage() {
             <Input placeholder="Nom de la soirée (ex. Nuit SF chez Léa)" />
           </Form.Item>
           <Form.Item name="when" label="Date et heure" rules={[{ required: true, message: "Date requise" }]}>
-            <DatePicker picker="datetime" showTime={{ format: "HH:mm" }} style={{ width: "100%" }} />
+            <DatePicker picker={DATETIME_PICKER as any} showTime={{ format: "HH:mm" }} style={{ width: "100%" }} />
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit" disabled={!form.getFieldValue("title") || !form.getFieldValue("when")}>

@@ -14,15 +14,20 @@ vi.mock("../../watchlist/repo", () => ({ listWatchlist: async () => [] }));
 vi.mock("../../lib/settings", () => ({ useSettings: () => ({ settings: undefined, save: vi.fn() }) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => "/denied/soiree.ics", confirm: async () => false }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ writeTextFile: async () => { throw new Error("forbidden path"); } }));
+vi.mock("antd", async () => {
+  const antd = await vi.importActual("antd");
+  return { ...antd, message: { error: vi.fn(), success: vi.fn(), info: vi.fn() } };
+});
 vi.mock("../../components/Icon", () => ({ Icon: () => <span data-testid="icon" /> }));
 
 import { NightDetailPage } from "../NightDetailPage";
 
 describe("NightDetailPage (Ant Design)", () => {
-  it("shows an error when the agenda export cannot be written", async function() {
+  it("shows an error message when the agenda export cannot be written", async function() {
+    const { message } = await import("antd");
     renderAt(<NightDetailPage />, { path: "/nights/:id", route: "/nights/1" });
     await userEvent.click(await screen.findByRole("button", { name: /exporter vers l'agenda/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/impossible d'enregistrer le fichier/i);
+    expect(message.error).toHaveBeenCalledWith(expect.stringMatching(/impossible d'enregistrer le fichier/i));
   });
 
   it("renders night title with Ant Design Typography", async function() {

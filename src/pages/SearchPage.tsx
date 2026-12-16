@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Input, Segmented, List, Typography, Alert, Space, Card } from "antd";
+import { Input, Segmented, List, Typography, Space, Card, Skeleton, Empty } from "antd";
 import type { FetchErrorKind } from "../lib/http";
 import { searchAll, type SourceResult } from "../media/search";
 import { useSettings } from "../lib/settings";
@@ -93,8 +93,10 @@ export function SearchPage() {
       />
 
       {data && <SourceNotices results={data} onRetry={() => refetch()} />}
-      {isFetching && <Text type="secondary">Recherche…</Text>}
-      {enabled && data && !isFetching && groups.length === 0 && <Text type="secondary">Aucun résultat pour « {q} ».</Text>}
+      {isFetching && <Skeleton active avatar={false} paragraph={{ rows: 3 }} />}
+      {enabled && data && !isFetching && groups.length === 0 && (
+        <Empty description={`Aucun résultat pour « {q} ».`} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      )}
       {!enabled && <Text type="secondary">Tape au moins deux lettres.</Text>}
 
       {groups.map((g) => (

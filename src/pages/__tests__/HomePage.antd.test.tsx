@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { renderAt } from "../../test/render";
 
 vi.mock("../../lib/settings", () => ({

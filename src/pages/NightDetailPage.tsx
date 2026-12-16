@@ -3,11 +3,12 @@ import { useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { confirm, save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
-import { Form, Input, Button, Card, List, Typography, Space, Tag, Select, Alert, Divider, DatePicker } from "antd";
+import dayjs from "dayjs";
+import { Form, Input, Button, Card, List, Typography, Space, Tag, Select, DatePicker, message } from "antd";
 import * as repo from "../nights/repo";
 import { tally } from "../nights/vote";
 import { toIcs } from "../nights/ics";
-import { formatNightDate, toLocalInput } from "../nights/format";
+import { formatNightDate } from "../nights/format";
 import { listWatchlist } from "../watchlist/repo";
 import { searchAll } from "../media/search";
 import { useSettings } from "../lib/settings";
@@ -15,6 +16,7 @@ import type { MediaItem } from "../media/types";
 import { Icon } from "../components/Icon";
 
 const { Text } = Typography;
+const DATETIME_PICKER = "datetime" as const;
 
 function CandidatePicker({ nightId, existing, onAdded }: { nightId: number; existing: Set<string>; onAdded: () => void }) {
   const { settings } = useSettings();
@@ -61,16 +63,16 @@ function CandidatePicker({ nightId, existing, onAdded }: { nightId: number; exis
   );
 }
 
-function EditForm({ night, onSubmit, onCancel }: { night: { id: number; title: string; startsAt: string; notes: string }; onSubmit: (values: { title: string; when: string; notes: string }) => Promise<void>; onCancel: () => void }) {
+function EditForm({ night, onSubmit, onCancel }: { night: { id: number; title: string; startsAt: string; notes: string }; onSubmit: (values: { title: string; when: dayjs.Dayjs; notes: string }) => Promise<void>; onCancel: () => void }) {
   const [form] = Form.useForm();
   
   return (
-    <Form form={form} initialValues={{ title: night.title, when: toLocalInput(night.startsAt), notes: night.notes }} onFinish={onSubmit} layout="vertical">
+    <Form form={form} initialValues={{ title: night.title, when: dayjs(night.startsAt), notes: night.notes }} onFinish={onSubmit} layout="vertical">
       <Form.Item name="title" label="Nom" rules={[{ required: true }]}>
         <Input />
       </Form.Item>
       <Form.Item name="when" label="Date et heure" rules={[{ required: true }]}>
-        <Input type="datetime-local" />
+        <DatePicker picker={DATETIME_PICKER as any} showTime={{ format: "HH:mm" }} style={{ width: "100%" }} />
       </Form.Item>
       <Form.Item name="notes" label="Notes">
         <Input.TextArea placeholder="Notes (lieu, à apporter…)" rows={3} />
@@ -98,7 +100,7 @@ function ChosenItem({ night, onChange, onRefresh }: { night: { chosenItem: strin
   );
 }
 
-function GuestsSection({ nightId, guests, onAdd, onRemove, onRefresh }: { nightId: number; guests: string[]; onAdd: (name: string) => Promise<void>; onRemove: (name: string) => Promise<void>; onRefresh: () => Promise<void> }) {
+function GuestsSection({ guests, onAdd, onRemove, onRefresh }: { guests: string[]; onAdd: (name: string) => Promise<void>; onRemove: (name: string) => Promise<void>; onRefresh: () => Promise<void> }) {
   const [guest, setGuest] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -130,17 +132,14 @@ function GuestsSection({ nightId, guests, onAdd, onRemove, onRefresh }: { nightI
   );
 }
 
-function CandidatesSection({ nightId, candidates, votes, results, leaders, onChoose, onRemove, onRefresh }: {
-  nightId: number;
+function CandidatesSection({ candidates, results, leaders, onChoose, onRemove, onRefresh }: {
   candidates: { ref: string; title: string }[];
-  votes: { guest: string; ref: string }[];
   results: { ref: string; count: number; leader: boolean }[];
   leaders: { ref: string; count: number; leader: boolean }[];
   onChoose: (ref: string) => Promise<void>;
   onRemove: (ref: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
-  const voteOf = (g: string) => votes.find((v) => v.guest === g)?.ref ?? "";
   const titleOf = (ref: string) => candidates.find((c) => c.ref === ref)?.title ?? ref;
 
   return (
@@ -209,11 +208,7 @@ export function NightDetailPage() {
       return { night, guests, candidates, votes };
     },
   });
-  const [guest, setGuest] = useState("");
   const [editing, setEditing] = useState(false);
-  const [exported, setExported] = useState<string | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-
   const refresh = async () => {
     await refetch();
     await qc.invalidateQueries({ queryKey: ["nights"] });
@@ -231,11 +226,9 @@ export function NightDetailPage() {
     if (!path) return;
     try {
       await writeTextFile(path, toIcs(night, candidates));
-      setExported(path);
-      setExportError(null);
+      message.success("Fichier agenda exporté");
     } catch (e) {
-      setExported(null);
-      setExportError(`Impossible d'enregistrer le fichier : ${e instanceof Error ? e.message : String(e)}`);
+      message.error(`Impossible d'enregistrer le fichier : ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 
@@ -254,7 +247,7 @@ export function NightDetailPage() {
     await repo.removeGuest(id, name);
   };
 
-  const handleChooseItem = async (ref: string) => {
+  const handleChooseItem = async (ref: string | null) => {
     await repo.chooseItem(id, ref);
   };
 
@@ -273,7 +266,7 @@ export function NightDetailPage() {
           <EditForm
             night={night}
             onSubmit={async (values) => {
-              await repo.updateNight({ id, title: values.title, startsAt: new Date(values.when).toISOString(), notes: values.notes });
+              await repo.updateNight({ id, title: values.title, startsAt: values.when.toISOString(), notes: values.notes });
               setEditing(false);
               await refresh();
             }}
@@ -285,14 +278,11 @@ export function NightDetailPage() {
           <Card title={night.title} extra={<Space><Button onClick={() => setEditing(true)}>Modifier</Button><Button onClick={exportIcs}><Icon name="calendar" /> Exporter vers l'agenda</Button><Button type="text" danger onClick={handleDelete}>Supprimer</Button></Space>} style={{ marginBottom: 16 }}>
             <Text type="secondary" style={{ textTransform: "capitalize", display: "block", marginBottom: 8 }}>{formatNightDate(night.startsAt)}</Text>
             {night.notes && <Text>{night.notes}</Text>}
-            {exported && <Text type="secondary" style={{ display: "block", marginTop: 8 }}>Fichier enregistré : {exported}</Text>}
-            {exportError && <Alert message={exportError} type="error" showIcon style={{ marginTop: 8 }} />}
           </Card>
 
           <ChosenItem night={night} onChange={handleChooseItem} onRefresh={refresh} />
 
           <GuestsSection
-            nightId={id}
             guests={guests}
             onAdd={handleAddGuest}
             onRemove={handleRemoveGuest}
@@ -300,9 +290,7 @@ export function NightDetailPage() {
           />
 
           <CandidatesSection
-            nightId={id}
             candidates={candidates}
-            votes={votes}
             results={results}
             leaders={leaders}
             onChoose={handleChooseItem}

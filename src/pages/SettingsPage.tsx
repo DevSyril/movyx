@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Form, Input, Select, Button, Card, Typography, Space } from "antd";
-import { DEFAULT_SETTINGS, useSettings, type Settings } from "../lib/settings";
+import { useSettings, type Settings } from "../lib/settings";
 import { ExternalLink } from "../components/ExternalLink";
 
 const { Text } = Typography;
@@ -45,7 +45,7 @@ export function SettingsPage() {
               <Input.Password
                 autoComplete="off"
                 spellCheck={false}
-                toggleVisibility
+                visibilityToggle
               />
               <Text type="secondary" style={{ fontSize: "0.85rem", display: "block", marginTop: 4 }}>
                 {k.help}{" "}

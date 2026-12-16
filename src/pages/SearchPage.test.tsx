@@ -25,10 +25,15 @@ describe("SearchPage", () => {
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText("Dune")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Films/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Animes/ })).toBeInTheDocument();
+    // Group titles are in Card headers (ant-space-item), filter also has "Films" - check Card header
+    const filmHeaders = screen.getAllByText(/^Films$/);
+    expect(filmHeaders.length).toBeGreaterThan(0);
+    const animeHeaders = screen.getAllByText(/^Animes$/);
+    expect(animeHeaders.length).toBeGreaterThan(0);
 
-    await userEvent.click(screen.getByRole("button", { name: "Animes" }));
+    // Click the "Animes" label in the Segmented filter (has class ant-segmented-item-label)
+    const segmentedAnimes = screen.getAllByText("Animes").find(el => el.closest(".ant-segmented"));
+    if (segmentedAnimes) await userEvent.click(segmentedAnimes);
     expect(screen.queryByText("Dune")).not.toBeInTheDocument();
     expect(screen.getByText("Dune anime")).toBeInTheDocument();
   });

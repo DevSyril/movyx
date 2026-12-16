@@ -33,18 +33,19 @@ describe("WatchlistPage (Ant Design)", () => {
     expect(select).toBeInTheDocument();
   });
 
-  it("renders watchlist items with Ant Design Card", async function() {
+  it("renders watchlist items with Ant Design Table", async function() {
     renderAt(<WatchlistPage />);
     // Default tab is "todo", so only Dune should show
     expect(await screen.findByText("Dune")).toBeInTheDocument();
     // Switch to "watching" tab
     await userEvent.click(screen.getByRole("tab", { name: /en cours/i }));
     expect(await screen.findByText("Severance")).toBeInTheDocument();
-    const cards = document.querySelectorAll(".ant-card");
-    expect(cards.length).toBeGreaterThan(0);
+    // Check for Table instead of Cards
+    const table = document.querySelector(".ant-table");
+    expect(table).toBeInTheDocument();
   });
 
-  it("renders progress controls with Ant Design Button and Input", async function() {
+  it("renders progress controls with Ant Design Button and Rate", async function() {
     renderAt(<WatchlistPage />);
     // On "watching" tab, Severance has progress
     await userEvent.click(screen.getByRole("tab", { name: /en cours/i }));
@@ -52,8 +53,9 @@ describe("WatchlistPage (Ant Design)", () => {
     expect(screen.getByRole("button", { name: /reculer/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /avancer/i })).toBeInTheDocument();
     expect(screen.getByText("1 / 10")).toBeInTheDocument();
-    const ratingSelect = document.querySelector(".ant-select");
-    expect(ratingSelect).toBeInTheDocument();
+    // Rating now uses Rate component (star icons)
+    const rateStars = document.querySelectorAll('[data-testid="icon"]');
+    expect(rateStars.length).toBeGreaterThan(0);
   });
 
   it("renders delete button with Ant Design Button danger", async function() {

@@ -1,6 +1,6 @@
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Button, Tag, Typography, Space, Divider, Row, Col, List } from "antd";
+import { Card, Button, Tag, Typography, Space, Divider, Row, Col } from "antd";
 import { useSettings } from "../lib/settings";
 import { detailsTmdb } from "../media/tmdb";
 import { detailsAnilist } from "../media/anilist";
