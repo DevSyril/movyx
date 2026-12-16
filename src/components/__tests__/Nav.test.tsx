@@ -8,9 +8,13 @@ function renderWithRouter(ui: React.ReactElement) {
 }
 
 describe("Nav", () => {
-  it("renders menu items with correct routes", () => {
+  it("renders all 6 menu items with correct routes", () => {
     renderWithRouter(<Nav />);
+    expect(screen.getByRole("menuitem", { name: /accueil/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /recherche/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /watchlist/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /soirées/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /foot/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /réglages/i })).toBeInTheDocument();
   });
 });

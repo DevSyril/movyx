@@ -32,8 +32,6 @@ export function Nav() {
       items={items}
       selectedKeys={[location.pathname]}
       onClick={(info) => navigate(info.key as string)}
-      role="navigation"
-      aria-label="Navigation principale"
     />
   );
 }

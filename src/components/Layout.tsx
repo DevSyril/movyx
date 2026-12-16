@@ -2,6 +2,7 @@ import { Layout as AntLayout, Drawer, Button } from "antd";
 import { useState } from "react";
 import { Nav } from "./Nav";
 import { Icon } from "./Icon";
+import { Brand } from "./Brand";
 
 const { Header, Sider, Content } = AntLayout;
 
@@ -21,49 +22,44 @@ export function Layout({ children }: { children: React.ReactNode }) {
         theme="dark"
         style={{
           height: "100vh",
-          position: "fixed",
-          left: 0,
-          top: 0,
-          zIndex: 100,
+          background: "var(--bg-raised)",
+          borderRight: "1px solid var(--line)",
         }}
       >
         <div style={{ padding: 16, height: 48, display: "flex", alignItems: "center" }}>
-          <span style={{ fontSize: 18, fontWeight: 600, color: "#f5b13d" }}>Movyx</span>
+          <Brand />
         </div>
         <Nav />
       </Sider>
-      <AntLayout style={{ marginLeft: collapsed ? 80 : 256, transition: "margin-left 0.2s" }}>
+      <AntLayout>
         <Header
           style={{
-            position: "fixed",
-            top: 0,
-            right: 0,
-            left: collapsed ? 80 : 256,
-            zIndex: 99,
-            background: "#171412",
-            borderBottom: "1px solid #2c2622",
+            background: "var(--bg-raised)",
+            borderBottom: "1px solid var(--line)",
             padding: "0 24px",
             height: 64,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            transition: "left 0.2s",
+            position: "sticky",
+            top: 0,
+            zIndex: 10,
           }}
         >
           <Button
             type="text"
             icon={<Icon name="menu" />}
             onClick={() => setMobileOpen(true)}
-            style={{ display: collapsed ? "none" : "block" }}
+            style={{ display: mobileOpen ? "none" : "block" }}
             aria-label="Ouvrir le menu"
           />
         </Header>
         <Content
           style={{
-            marginTop: 64,
+            marginTop: 0,
             padding: 24,
             minHeight: "calc(100vh - 64px)",
-            background: "#0d0b0a",
+            background: "var(--bg)",
           }}
         >
           {children}
@@ -81,6 +77,3 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </AntLayout>
   );
 }
-
-Layout.Sider = Sider;
-Layout.Content = Content;

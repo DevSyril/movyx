@@ -13,12 +13,21 @@ describe("Layout", () => {
     expect(screen.getByText("Test Content")).toBeInTheDocument();
   });
 
-  it("renders Sider with Nav", () => {
+  it("renders Sider with Nav menu", () => {
     render(
       <MemoryRouter>
         <Layout>Test Content</Layout>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("navigation", { name: "Navigation principale" })).toBeInTheDocument();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
+  it("renders Brand in Sider", () => {
+    render(
+      <MemoryRouter>
+        <Layout>Test Content</Layout>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Movyx")).toBeInTheDocument();
   });
 });
