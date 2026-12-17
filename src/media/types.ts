@@ -1,4 +1,11 @@
-export type Source = "tmdb" | "anilist" | "rawg" | "football";
+export type Source =
+  | "tmdb"
+  | "anilist"
+  | "rawg"
+  | "football"
+  | "movySx"
+  | "animeSama"
+  | "frenchStream";
 export type MediaKind = "movie" | "tv" | "anime" | "manga" | "game";
 
 export interface MediaItem {

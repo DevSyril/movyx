@@ -7,6 +7,9 @@ export const SOURCE_LABEL: Record<Source, string> = {
   anilist: "AniList",
   rawg: "RAWG",
   football: "football-data.org",
+  movySx: "movy.sx",
+  animeSama: "anime-sama.tv",
+  frenchStream: "french-stream.net",
 };
 
 export function KeyMissing({ source, invalid = false }: { source: Source; invalid?: boolean }) {
