@@ -14,6 +14,9 @@ const paths = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   menu: "M3 12h18M3 6h18M3 18h18",
   download: "M12 5v14M9 19h6M9 16l3 3 3-3",
+  pause: "M6 4h4v16H6zM14 4h4v16h-4z",
+  close: "M18 6L6 18M6 6l12 12",
+  folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
 } as const;
 
 export type IconName = keyof typeof paths;

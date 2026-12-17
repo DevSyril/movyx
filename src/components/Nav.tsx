@@ -8,6 +8,7 @@ export const navItems: { to: string; label: string; icon: IconName }[] = [
   { to: "/watchlist", label: "Watchlist", icon: "list" },
   { to: "/nights", label: "Soirées", icon: "ticket" },
   { to: "/football", label: "Foot", icon: "ball" },
+  { to: "/downloads", label: "Téléchargements", icon: "download" },
   { to: "/settings", label: "Réglages", icon: "gear" },
 ];
 

@@ -29,6 +29,8 @@ describe("StreamSources", () => {
       <StreamSources
         streams={mockStreams}
         mediaId="123"
+        mediaTitle="Test Anime"
+        mediaKind="anime"
         source="movySx"
       />
     );
@@ -53,6 +55,8 @@ describe("StreamSources", () => {
       <StreamSources
         streams={multiSourceStreams}
         mediaId="123"
+        mediaTitle="Test Anime"
+        mediaKind="anime"
         source="movySx"
       />
     );
@@ -67,6 +71,8 @@ describe("StreamSources", () => {
       <StreamSources
         streams={undefined}
         mediaId="123"
+        mediaTitle="Test Anime"
+        mediaKind="anime"
         source="movySx"
         isLoading={true}
       />
@@ -79,6 +85,8 @@ describe("StreamSources", () => {
       <StreamSources
         streams={[]}
         mediaId="123"
+        mediaTitle="Test Anime"
+        mediaKind="anime"
         source="movySx"
         error={new Error("Failed to fetch")}
       />

@@ -11,6 +11,7 @@ import { NightsPage } from "./pages/NightsPage";
 import { NightDetailPage } from "./pages/NightDetailPage";
 import { FootballPage } from "./pages/FootballPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { DownloadsPage } from "./pages/DownloadsPage";
 import { theme } from "./theme";
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/nights" element={<NightsPage />} />
           <Route path="/nights/:id" element={<NightDetailPage />} />
           <Route path="/football" element={<FootballPage />} />
+          <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </Layout>

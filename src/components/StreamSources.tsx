@@ -1,8 +1,10 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { Tabs, Button, Tag, Space, Spin, Alert, Typography, Modal, message } from "antd";
 import type { StreamSource } from "../plugins/types";
+import type { MediaKind } from "../media/types";
 import type Hls from "hls.js";
 import { Icon } from "./Icon";
+import { downloadMedia } from "../api/download";
 
 const { Text } = Typography;
 
@@ -15,6 +17,8 @@ const SOURCE_LABELS: Record<string, string> = {
 interface StreamSourcesProps {
   streams: StreamSource[] | Record<string, StreamSource[]> | undefined;
   mediaId: string;
+  mediaTitle: string;
+  mediaKind: MediaKind;
   source?: string;
   isLoading?: boolean;
   error?: Error | null;
@@ -22,7 +26,9 @@ interface StreamSourcesProps {
 
 export function StreamSources({
   streams,
-  mediaId,
+  mediaId: _mediaId,
+  mediaTitle,
+  mediaKind: _mediaKind,
   source,
   isLoading = false,
   error = null,
@@ -37,33 +43,22 @@ export function StreamSources({
   const handleDownload = useCallback(async (stream: StreamSource, sourceName: string) => {
     try {
       const { save } = await import("@tauri-apps/plugin-dialog");
-      const { fetch } = await import("@tauri-apps/plugin-http");
       
       const filePath = await save({
-        defaultPath: `${mediaId}-${sourceName}-${stream.quality}.${stream.type === "hls" ? "m3u8" : "mp4"}`,
+        defaultPath: `${mediaTitle}-${sourceName}-${stream.quality}.${stream.type === "hls" ? "m3u8" : "mp4"}`,
         filters: [{ name: "Video", extensions: [stream.type === "hls" ? "m3u8" : "mp4"] }],
       });
 
       if (!filePath) return;
 
-      const response = await fetch(stream.url, {
-        method: "GET",
-        headers: stream.headers,
-      });
+      await downloadMedia(stream.url, filePath, stream.headers);
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      const { writeFile } = await import("@tauri-apps/plugin-fs");
-      await writeFile(filePath, new Uint8Array(arrayBuffer));
-      message.success("Téléchargement terminé");
+      message.success("Téléchargement démarré");
     } catch (err) {
       console.error("Download failed:", err);
       message.error(`Échec du téléchargement: ${err instanceof Error ? err.message : "Erreur inconnue"}`);
     }
-  }, [mediaId]);
+  }, [mediaTitle]);
 
   const streamsBySource: Record<string, StreamSource[]> = useMemo(() => {
     if (!streams) return {};
