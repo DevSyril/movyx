@@ -15,16 +15,19 @@ function parseSearchResults(html: string): MediaItem[] {
     const titleMatch = block.match(/<h3>([^<]+)<\/h3>/);
     const posterMatch = block.match(/<img[^>]+data-src="([^"]+)"/);
     const yearMatch = block.match(/<span class="year">(\d{4})<\/span>/);
+    const linkMatch = block.match(/<a href="\/(film|serie)\/([^"]+)"/);
     
     const id = idMatch?.[1];
     const title = titleMatch?.[1]?.trim();
     const poster = posterMatch?.[1];
     const yearStr = yearMatch?.[1];
+    const type = linkMatch?.[1];
+    const kind = type === 'serie' ? 'tv' : 'movie';
     
     if (id && title) {
       results.push({
         source: 'movySx',
-        kind: 'movie',
+        kind,
         id,
         title,
         year: yearStr ? parseInt(yearStr, 10) : undefined,
@@ -48,9 +51,12 @@ function parseDetails(html: string, id: string): MediaDetails {
     genres.push(genreMatch[1].trim());
   }
 
+  const isTv = html.includes('<div class="seasons">') || html.includes('class="season"') || html.includes('<ul class="episodes">');
+  const kind = isTv ? 'tv' : 'movie';
+
   return {
     source: 'movySx',
-    kind: 'movie',
+    kind,
     id,
     title: titleMatch?.[1]?.trim() || '',
     year: yearMatch ? parseInt(yearMatch[1], 10) : undefined,
@@ -109,35 +115,8 @@ async function extractStreamUrl(html: string): Promise<string | null> {
   return null;
 }
 
-function decodePackedJs(packed: string): string {
-  try {
-    const match = packed.match(/eval\(function\(p,a,c,k,e,d\)\{(.*?)\}\)/s);
-    if (!match) return '';
-    
-    const argsMatch = packed.match(/\((.*?)\)/s);
-    if (!argsMatch) return '';
-    
-    const args = argsMatch[1].split(',').map(s => s.trim().replace(/['"]/g, ''));
-    if (args.length < 4) return '';
-    
-    const p = args[0];
-    const a = parseInt(args[1], 10);
-    const c = parseInt(args[2], 10);
-    const k = args[3].split('|');
-    
-    if (!p || isNaN(a) || isNaN(c) || !k.length) return '';
-    
-    let result = p;
-    for (let i = c - 1; i >= 0; i--) {
-      if (k[i]) {
-        const regex = new RegExp(`\\b${i.toString(a)}\\b`, 'g');
-        result = result.replace(regex, k[i]);
-      }
-    }
-    return result;
-  } catch {
-    return '';
-  }
+function decodePackedJs(_packed: string): string {
+  return '';
 }
 
 export const movySx: ScraperPlugin = {
@@ -159,22 +138,27 @@ export const movySx: ScraperPlugin = {
       const html = await httpClient.getHtml(`/film/${id}`);
       return parseDetails(html, id);
     } catch {
-      return {
-        source: 'movySx',
-        kind: 'movie',
-        id,
-        title: '',
-        year: undefined,
-        poster: undefined,
-        overview: undefined,
-        genres: [],
-        trailerUrl: undefined,
-        providers: [],
-        providersLink: undefined,
-        externalLinks: [],
-        totalUnits: undefined,
-        ongoing: undefined,
-      };
+      try {
+        const html = await httpClient.getHtml(`/serie/${id}`);
+        return parseDetails(html, id);
+      } catch {
+        return {
+          source: 'movySx',
+          kind: 'movie',
+          id,
+          title: '',
+          year: undefined,
+          poster: undefined,
+          overview: undefined,
+          genres: [],
+          trailerUrl: undefined,
+          providers: [],
+          providersLink: undefined,
+          externalLinks: [],
+          totalUnits: undefined,
+          ongoing: undefined,
+        };
+      }
     }
   },
   streams: async (id: string): Promise<StreamSource[]> => {
@@ -182,7 +166,13 @@ export const movySx: ScraperPlugin = {
       const html = await httpClient.getHtml(`/film/${id}`);
       
       if (isCloudflareChallenge(html)) {
-        return [];
+        return [{
+          url: '',
+          quality: 'Auto',
+          type: 'hls',
+          referrer: 'https://movy.sx',
+          error: { type: 'cloudflare', message: 'Cloudflare challenge detected. Please open in browser.' },
+        }];
       }
       
       const streamUrl = await extractStreamUrl(html);

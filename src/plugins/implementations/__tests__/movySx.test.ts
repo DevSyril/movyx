@@ -137,6 +137,9 @@ describe('movySx plugin', () => {
     setGlobalFetch(mockFetch);
 
     const streams = await movySx.streams('123');
-    expect(streams.length).toBe(0);
+    expect(streams.length).toBe(1);
+    expect(streams[0].error).toBeDefined();
+    expect(streams[0].error?.type).toBe('cloudflare');
+    expect(streams[0].error?.message).toContain('Cloudflare');
   });
 });

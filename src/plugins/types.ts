@@ -15,6 +15,7 @@ export interface StreamSource {
   headers?: Record<string, string>;
   referrer?: string;
   subtitles?: SubtitleTrack[];
+  error?: { type: 'cloudflare'; message: string };
 }
 
 export interface SubtitleTrack {

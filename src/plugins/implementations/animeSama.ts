@@ -42,12 +42,16 @@ function parseDetails(html: string, id: string): MediaDetails {
   const synopsisMatch = html.match(/<div class="synopsis">([^<]+)<\/div>/);
   
   const genres: string[] = [];
-  const genreRegex = /<span>([^<]+)<\/span>/g;
-  let genreMatch;
-  while ((genreMatch = genreRegex.exec(html)) !== null) {
-    const genre = genreMatch[1].trim();
-    if (genre && !genre.match(/^\d+$/)) {
-      genres.push(genre);
+  const genresContainerMatch = html.match(/<div class="genres">([\s\S]*?)<\/div>/);
+  if (genresContainerMatch) {
+    const genresHtml = genresContainerMatch[1];
+    const genreRegex = /<span>([^<]+)<\/span>/g;
+    let genreMatch;
+    while ((genreMatch = genreRegex.exec(genresHtml)) !== null) {
+      const genre = genreMatch[1].trim();
+      if (genre && !genre.match(/^\d+$/)) {
+        genres.push(genre);
+      }
     }
   }
 

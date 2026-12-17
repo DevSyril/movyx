@@ -38,7 +38,7 @@ function parseSearchResults(html: string): MediaItem[] {
   return results;
 }
 
-function parseDetails(html: string, id: string): MediaDetails {
+function parseDetails(html: string, id: string, kind: 'movie' | 'tv' = 'movie'): MediaDetails {
   const titleMatch = html.match(/<h1[^>]*>([^<]+)<\/h1>/);
   const yearMatch = html.match(/<span class="year">(\d{4})<\/span>/);
   const posterMatch = html.match(/<img[^>]+src="([^"]+)"/);
@@ -51,9 +51,12 @@ function parseDetails(html: string, id: string): MediaDetails {
     genres.push(genreMatch[1].trim());
   }
 
+  const isTv = kind === 'tv' || html.includes('<div class="seasons">') || html.includes('class="season"');
+  const finalKind = isTv ? 'tv' : 'movie';
+
   return {
     source: 'frenchStream',
-    kind: 'movie',
+    kind: finalKind,
     id,
     title: titleMatch?.[1]?.trim() || '',
     year: yearMatch ? parseInt(yearMatch[1], 10) : undefined,
@@ -114,11 +117,11 @@ export const frenchStream: ScraperPlugin = {
   details: async (id: string): Promise<MediaDetails> => {
     try {
       const html = await httpClient.getHtml(`/film/${id}`);
-      return parseDetails(html, id);
+      return parseDetails(html, id, 'movie');
     } catch {
       try {
         const html = await httpClient.getHtml(`/serie/${id}`);
-        return parseDetails(html, id);
+        return parseDetails(html, id, 'tv');
       } catch {
         return {
           source: 'frenchStream',

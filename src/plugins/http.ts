@@ -1,6 +1,6 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
-const USER_AGENTS = [
+const USER_AGENTS: string[] = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
@@ -109,8 +109,8 @@ export function setGlobalFetch(fn: typeof fetch | null): void {
 
 function getFetchFn(): typeof fetch {
   if (globalFetch) return globalFetch;
-  if (typeof window !== 'undefined' && window.fetch) return window.fetch.bind(window);
-  if (typeof globalThis !== 'undefined' && globalThis.fetch) return globalThis.fetch.bind(globalThis);
+  if (typeof window !== 'undefined' && window.fetch && !(window as unknown as { __TAURI__?: unknown }).__TAURI__) return window.fetch.bind(window);
+  if (typeof globalThis !== 'undefined' && globalThis.fetch && !(globalThis as unknown as { __TAURI__?: unknown }).__TAURI__) return globalThis.fetch.bind(globalThis);
   return tauriFetch;
 }
 
@@ -158,7 +158,7 @@ export class PluginHttpClient {
     const fetchFn = getFetchFn();
     let lastError: Error | null = null;
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
@@ -169,8 +169,8 @@ export class PluginHttpClient {
           signal: controller.signal,
         });
 
-        const setCookie = response.headers.get('set-cookie');
-        if (setCookie) {
+        const setCookies = response.headers.getSetCookie();
+        for (const setCookie of setCookies) {
           this.cookieJar.setCookie(fullUrl, setCookie);
         }
 
@@ -187,7 +187,7 @@ export class PluginHttpClient {
       }
     }
 
-    throw lastError || new Error(`Failed to fetch ${fullUrl} after ${MAX_RETRIES + 1} attempts`);
+    throw lastError || new Error(`Failed to fetch ${fullUrl} after ${MAX_RETRIES} attempts`);
   }
 
   async getText(url: string): Promise<string> {
