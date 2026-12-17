@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderAt } from "../../test/render";
 
 vi.mock("../../media/tmdb", () => ({
@@ -31,45 +32,62 @@ vi.mock("../../lib/settings", () => ({
   useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 
+async function setupTitlePage() {
+  const { TitlePage } = await import("../TitlePage");
+  const { container } = renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
+  await screen.findByRole("heading", { name: /dune/i });
+  return container;
+}
+
 describe("TitlePage (Ant Design) - with keys", () => {
   it("renders title hero with Ant Design Card/Typography", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByRole("heading", { name: /dune/i })).toBeInTheDocument();
+    await setupTitlePage();
+    expect(screen.getByRole("heading", { name: /dune/i })).toBeInTheDocument();
     expect(screen.getByText(/science-fiction · adventure/i)).toBeInTheDocument();
     expect(screen.getByText(/a mythic journey/i)).toBeInTheDocument();
   });
 
   it("renders badge with Ant Design Tag", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByText(/film/i)).toBeInTheDocument();
+    await setupTitlePage();
+    expect(screen.getByText(/film/i)).toBeInTheDocument();
   });
 
   it("renders watchlist button with Ant Design Button", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByRole("button", { name: /ajouter/i })).toBeInTheDocument();
+    await setupTitlePage();
+    expect(screen.getByRole("button", { name: /ajouter/i })).toBeInTheDocument();
   });
 
   it("renders trailer button with Ant Design Button", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByRole("button", { name: /bande-annonce/i })).toBeInTheDocument();
+    await setupTitlePage();
+    expect(screen.getByRole("button", { name: /bande-annonce/i })).toBeInTheDocument();
   });
 
   it("renders providers with Ant Design Button/List", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByRole("heading", { name: /où regarder/i })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await setupTitlePage();
+    
+    // Click on "Où regarder" tab
+    const whereTab = screen.getByRole("tab", { name: /où regarder/i });
+    await user.click(whereTab);
+    
     expect(await screen.findByText(/abonnement/i)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /netflix/i })).toBeInTheDocument();
   });
 
   it("renders external links with Ant Design Button ghost", async function() {
-    const { TitlePage } = await import("../TitlePage");
-    renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
+    const user = userEvent.setup();
+    await setupTitlePage();
+    
+    // Click on "Où regarder" tab
+    const whereTab = screen.getByRole("tab", { name: /où regarder/i });
+    await user.click(whereTab);
+    
     expect(await screen.findByRole("link", { name: /imdb/i })).toBeInTheDocument();
+  });
+
+  it("renders Sources tab", async function() {
+    await setupTitlePage();
+    expect(screen.getByRole("tab", { name: /sources/i })).toBeInTheDocument();
   });
 });
 

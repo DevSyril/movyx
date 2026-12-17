@@ -1,6 +1,6 @@
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Button, Tag, Typography, Space, Divider, Row, Col } from "antd";
+import { Card, Button, Tag, Typography, Space, Divider, Row, Col, Tabs } from "antd";
 import { useSettings } from "../lib/settings";
 import { detailsTmdb } from "../media/tmdb";
 import { detailsAnilist } from "../media/anilist";
@@ -12,6 +12,9 @@ import { ExternalLink, openExternal } from "../components/ExternalLink";
 import { Icon } from "../components/Icon";
 import { WatchlistButton } from "../components/WatchlistButton";
 import { watchTotal } from "../watchlist/progress";
+import { StreamSources } from "../components/StreamSources";
+import { getPluginsForKind } from "../plugins/registry";
+import type { StreamSource } from "../plugins/types";
 
 const { Text } = Typography;
 
@@ -96,6 +99,28 @@ export function TitlePage() {
     },
   });
 
+  const plugins = getPluginsForKind(kind);
+  const pluginIds = plugins.map((p) => p.id);
+
+  const { data: streamsData, isLoading: streamsLoading, error: streamsError } = useQuery({
+    queryKey: ["streams", kind, id, pluginIds],
+    enabled: !!d && pluginIds.length > 0,
+    queryFn: async () => {
+      const results: Record<string, StreamSource[]> = {};
+      for (const plugin of plugins) {
+        try {
+          const streams = await plugin.streams(id);
+          if (streams.length > 0) {
+            results[plugin.id] = streams;
+          }
+        } catch {
+          // Ignore individual plugin errors
+        }
+      }
+      return results;
+    },
+  });
+
   if (settings && !key) return <div style={{ padding: 24 }}><KeyMissing source={source} /></div>;
   if (error) {
     const k = errorKind(error);
@@ -106,6 +131,70 @@ export function TitlePage() {
     );
   }
   if (isLoading || !d) return <div style={{ padding: 24 }}><Text type="secondary">Chargement…</Text></div>;
+
+  const tabs = [
+    {
+      key: "details",
+      label: "Détails",
+      children: (
+        <Space direction="vertical" style={{ width: "100%", alignItems: "flex-start", marginTop: 16 }}>
+          <Tag color="gold">{KIND_LABEL[d.kind]}</Tag>
+          <Typography.Title level={2}>{d.title} {d.year && <Text type="secondary" style={{ fontWeight: 400 }}>({d.year})</Text>}</Typography.Title>
+          {d.genres.length > 0 && <Text type="secondary">{d.genres.join(" · ")}</Text>}
+          {d.totalUnits != null && (
+            <Text type="secondary">
+              {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
+              {d.ongoing && " (en cours)"}
+            </Text>
+          )}
+          <Space>
+            <WatchlistButton item={d} total={watchTotal(d)} />
+            {d.trailerUrl && (
+              <Button onClick={() => openExternal(d.trailerUrl!)}><Icon name="play" /> Bande-annonce</Button>
+            )}
+          </Space>
+          {d.overview && <Text style={{ maxWidth: 720 }}>{d.overview}</Text>}
+        </Space>
+      ),
+    },
+    {
+      key: "where",
+      label: d.kind === "game" ? "Où l'acheter" : "Où regarder",
+      children: (
+        <Space direction="vertical" style={{ width: "100%", alignItems: "flex-start", marginTop: 16 }}>
+          <WhereToWatch d={d} />
+          {d.externalLinks.length > 0 && (
+            <>
+              <Divider />
+              <Space wrap>
+                {d.externalLinks.map((l) => (
+                  <ExternalLink key={l.url} href={l.url}>
+                    <Button type="text"><Icon name="external" /> {l.label}</Button>
+                  </ExternalLink>
+                ))}
+              </Space>
+            </>
+          )}
+          {source === "tmdb" && (
+            <Text type="secondary" style={{ marginTop: 16 }}>Données fournies par TMDB. Disponibilités : JustWatch.</Text>
+          )}
+        </Space>
+      ),
+    },
+      {
+        key: "sources",
+        label: "Sources",
+        children: (
+          <StreamSources
+            streams={streamsData}
+            mediaId={id}
+            source={source}
+            isLoading={streamsLoading}
+            error={streamsError as Error | null}
+          />
+        ),
+      },
+  ];
 
   return (
     <div style={{ maxWidth: 1000, margin: "0 auto" }}>
@@ -123,42 +212,10 @@ export function TitlePage() {
             </Card>
           </Col>
           <Col xs={24} sm={24} md={16} lg={18}>
-            <Space direction="vertical" style={{ width: "100%", alignItems: "flex-start" }}>
-              <Tag color="gold">{KIND_LABEL[d.kind]}</Tag>
-              <Typography.Title level={2}>{d.title} {d.year && <Text type="secondary" style={{ fontWeight: 400 }}>({d.year})</Text>}</Typography.Title>
-              {d.genres.length > 0 && <Text type="secondary">{d.genres.join(" · ")}</Text>}
-              {d.totalUnits != null && (
-                <Text type="secondary">
-                  {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
-                  {d.ongoing && " (en cours)"}
-                </Text>
-              )}
-              <Space>
-                <WatchlistButton item={d} total={watchTotal(d)} />
-                {d.trailerUrl && (
-                  <Button onClick={() => openExternal(d.trailerUrl!)}><Icon name="play" /> Bande-annonce</Button>
-                )}
-              </Space>
-              {d.overview && <Text style={{ maxWidth: 720 }}>{d.overview}</Text>}
-              <Divider />
-              <Typography.Title level={4}>{d.kind === "game" ? "Où l'acheter" : "Où regarder"}</Typography.Title>
-              <WhereToWatch d={d} />
-              {d.externalLinks.length > 0 && (
-                <>
-                  <Divider />
-                  <Space wrap>
-                    {d.externalLinks.map((l) => (
-                      <ExternalLink key={l.url} href={l.url}>
-                        <Button type="text"><Icon name="external" /> {l.label}</Button>
-                      </ExternalLink>
-                    ))}
-                  </Space>
-                </>
-              )}
-              {source === "tmdb" && (
-                <Text type="secondary" style={{ marginTop: 16 }}>Données fournies par TMDB. Disponibilités : JustWatch.</Text>
-              )}
-            </Space>
+            <Tabs
+              items={tabs}
+              defaultActiveKey="details"
+            />
           </Col>
         </Row>
       </Card>

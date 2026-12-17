@@ -13,6 +13,7 @@ const paths = {
   external: "M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   menu: "M3 12h18M3 6h18M3 18h18",
+  download: "M12 5v14M9 18h6M15 12l-3 3-3-3",
 } as const;
 
 export type IconName = keyof typeof paths;
