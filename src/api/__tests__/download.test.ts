@@ -14,7 +14,11 @@ describe("download API", () => {
 
   it("downloadMedia returns DownloadId", async () => {
     (invoke as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(42);
-    const id = await downloadMedia("https://example.com/video.mp4", "test.mp4", {});
+    const id = await downloadMedia({
+      url: "https://example.com/video.mp4",
+      dest: "test.mp4",
+      headers: {},
+    });
     expect(typeof id).toBe("number");
     expect(id).toBe(42);
     expect(invoke).toHaveBeenCalledWith("download_media", {

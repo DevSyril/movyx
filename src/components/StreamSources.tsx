@@ -26,9 +26,9 @@ interface StreamSourcesProps {
 
 export function StreamSources({
   streams,
-  mediaId: _mediaId,
+  mediaId,
   mediaTitle,
-  mediaKind: _mediaKind,
+  mediaKind,
   source,
   isLoading = false,
   error = null,
@@ -51,14 +51,24 @@ export function StreamSources({
 
       if (!filePath) return;
 
-      await downloadMedia(stream.url, filePath, stream.headers);
+      await downloadMedia({
+        url: stream.url,
+        dest: filePath,
+        headers: stream.headers,
+        referrer: stream.referrer,
+        source: sourceName,
+        kind: mediaKind,
+        mediaId,
+        title: mediaTitle,
+        quality: stream.quality,
+      });
 
       message.success("Téléchargement démarré");
     } catch (err) {
       console.error("Download failed:", err);
       message.error(`Échec du téléchargement: ${err instanceof Error ? err.message : "Erreur inconnue"}`);
     }
-  }, [mediaTitle]);
+  }, [mediaTitle, mediaKind, mediaId]);
 
   const streamsBySource: Record<string, StreamSource[]> = useMemo(() => {
     if (!streams) return {};

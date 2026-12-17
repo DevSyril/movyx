@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Table, Tag, Button, Space, Progress, Empty, Typography, message } from "antd";
+import { Table, Tag, Button, Space, Progress, Empty, Typography, message, Spin } from "antd";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { listDownloads, pauseDownload, resumeDownload, cancelDownload, openDownloadFolder } from "../api/download";
@@ -61,6 +61,7 @@ export function DownloadsPage() {
                   status: event.payload.status,
                   downloadedBytes: event.payload.downloaded_bytes,
                   totalBytes: event.payload.total_bytes,
+                  speed_bytes_per_sec: event.payload.speed_bytes_per_sec ?? undefined,
                 }
               : d
           );
@@ -118,7 +119,7 @@ export function DownloadsPage() {
               <span>
                 {record.totalBytes ? `${formatBytes(record.downloadedBytes)} / ${formatBytes(record.totalBytes)}` : formatBytes(record.downloadedBytes)}
               </span>
-              <span>{formatSpeed((record as any).speed_bytes_per_sec)}</span>
+              <span>{formatSpeed(record.speed_bytes_per_sec)}</span>
             </div>
           </div>
         );
@@ -241,8 +242,8 @@ export function DownloadsPage() {
       </Title>
 
       {isLoading ? (
-        <div style={{ textAlign: "center", padding: 48 }}>
-          <div className="ant-spin ant-spin-lg" />
+        <div style={{ textAlign: "center", padding: 48 }} data-testid="loading-spinner">
+          <Spin size="large" />
         </div>
       ) : downloads.length === 0 ? (
         <Empty

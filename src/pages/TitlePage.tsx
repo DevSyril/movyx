@@ -188,6 +188,8 @@ export function TitlePage() {
               <StreamSources
                 streams={streamsData}
                 mediaId={id}
+                mediaTitle={d.title}
+                mediaKind={d.kind}
                 source={undefined}
                 isLoading={streamsLoading}
                 error={streamsError as Error | null}
