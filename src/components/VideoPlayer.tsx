@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, useMemo } from "react";
 import type { StreamSource } from "../plugins/types";
 import type Hls from "hls.js";
+import type { ErrorData, Events } from "hls.js";
 
 interface VideoPlayerProps {
   source: StreamSource;
@@ -21,6 +22,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     const hlsRef = useRef<Hls | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+
+    const headers = useMemo(() => source.headers ?? {}, [source.headers]);
+    const referrer = useMemo(() => source.referrer ?? "", [source.referrer]);
 
     const handleError = useCallback(
       (message: string) => {
@@ -75,13 +79,11 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
           if (isSupported()) {
             hlsInstance = new HlsConstructor({
               xhrSetup: (xhr: XMLHttpRequest) => {
-                if (source.headers) {
-                  Object.entries(source.headers).forEach(([key, value]) => {
-                    xhr.setRequestHeader(key, value);
-                  });
-                }
-                if (source.referrer) {
-                  xhr.setRequestHeader("Referer", source.referrer);
+                Object.entries(headers).forEach(([key, value]) => {
+                  xhr.setRequestHeader(key, value);
+                });
+                if (referrer) {
+                  xhr.setRequestHeader("Referer", referrer);
                 }
               },
             });
@@ -93,7 +95,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               attemptPlay(video);
             });
 
-            hlsInstance.on(HlsConstructor.Events.ERROR, (_event: any, data: any) => {
+            hlsInstance.on(HlsConstructor.Events.ERROR, (_event: Events.ERROR, data: ErrorData) => {
               if (data.fatal) {
                 handleError("HLS playback error");
                 cleanup();
@@ -117,7 +119,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         video.removeEventListener("ended", handleEnded);
         cleanup();
       };
-    }, [source.url, source.type, source.headers, source.referrer, autoPlay, onEnded, handleError, attemptPlay]);
+    }, [source.url, source.type, headers, referrer, autoPlay, onEnded, handleError, attemptPlay]);
 
     return (
       <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", position: "relative" }}>
@@ -141,10 +143,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               background: "rgba(0,0,0,0.5)",
               color: "white",
               padding: 24,
-              pointerEvents: "none",
+              cursor: "pointer",
             }}
+            onClick={() => videoRef.current?.play()}
+            aria-label="Click to play video"
           >
-            <p style={{ margin: 0 }}>Click play to start</p>
+            <p style={{ margin: 0 }}>Click to play</p>
           </div>
         )}
         {error && (

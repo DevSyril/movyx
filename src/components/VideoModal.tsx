@@ -68,20 +68,6 @@ export function VideoModal({ open, onClose, source, title }: VideoModalProps) {
     };
   }, [open, handleKeyDown]);
 
-  const handleFullscreenChange = useCallback(() => {
-    // Could track fullscreen state if needed
-  }, []);
-
-  useEffect(() => {
-    const video = videoPlayerRef.current?.getVideoElement();
-    if (video) {
-      document.addEventListener("fullscreenchange", handleFullscreenChange);
-    }
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-    };
-  }, [handleFullscreenChange]);
-
   return (
     <Modal
       open={open}

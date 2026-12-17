@@ -17,10 +17,22 @@ const mockHlsInstance: MockHlsInstance = {
   destroy: vi.fn(),
 };
 
+interface MockHlsConstructorType {
+  new (config: unknown): MockHlsInstance;
+  Events: {
+    ERROR: string;
+    MANIFEST_PARSED: string;
+  };
+  isSupported: ReturnType<typeof vi.fn>;
+  (config: unknown): MockHlsInstance;
+  mockClear: () => void;
+  mockImplementation: (fn: (this: MockHlsInstance, _config: unknown) => MockHlsInstance) => void;
+}
+
 // Create a proper constructor function that can be called with `new`
-const MockHlsConstructor = vi.fn(function (this: MockHlsInstance, _config: any) {
+const MockHlsConstructor = vi.fn(function (this: MockHlsInstance, _config: unknown) {
   return mockHlsInstance;
-}) as any;
+}) as unknown as MockHlsConstructorType;
 
 // Attach Events and isSupported to the constructor function
 MockHlsConstructor.Events = {
@@ -61,7 +73,7 @@ describe("VideoPlayer", () => {
     mockHlsInstance.destroy.mockReset();
     MockHlsConstructor.mockClear();
     MockHlsConstructor.isSupported.mockReturnValue(true);
-    MockHlsConstructor.mockImplementation(function (this: MockHlsInstance, _config: any) {
+    MockHlsConstructor.mockImplementation(function (this: MockHlsInstance, _config: unknown) {
       return mockHlsInstance;
     });
 
@@ -142,6 +154,25 @@ describe("VideoPlayer", () => {
     expect(mockHlsInstance.destroy).toHaveBeenCalled();
   });
 
+  it("calls onEnded callback when video ends", async () => {
+    const onEnded = vi.fn();
+    const mockStream: StreamSource = {
+      url: "https://example.com/video.mp4",
+      quality: "720p",
+      type: "mp4",
+    };
+
+    const { container } = render(<VideoPlayer source={mockStream} onEnded={onEnded} />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+
+    // Simulate ended event
+    act(() => {
+      video.dispatchEvent(new Event("ended"));
+    });
+
+    expect(onEnded).toHaveBeenCalledTimes(1);
+  });
+
   it("handles autoplay blocked state for MP4 source", async () => {
     const mockStream: StreamSource = {
       url: "https://example.com/video.mp4",
@@ -155,7 +186,7 @@ describe("VideoPlayer", () => {
     render(<VideoPlayer source={mockStream} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/click play to start/i)).toBeInTheDocument();
+      expect(screen.getByText(/click to play/i)).toBeInTheDocument();
     });
 
     // Restore play mock
