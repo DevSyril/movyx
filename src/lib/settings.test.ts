@@ -9,15 +9,15 @@ vi.mock("@tauri-apps/plugin-store", () => ({
   }),
 }));
 
-import { loadSettings, saveSettings } from "./settings";
+import { loadSettings, saveSettings, DEFAULT_SETTINGS } from "./settings";
 
 describe("settings", () => {
   it("loadSettings returns defaults when store empty", async () => {
-    await expect(loadSettings()).resolves.toEqual({ tmdbKey: "", rawgKey: "", footballKey: "", region: "FR" });
+    await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
   });
 
   it("saveSettings persists values read back by loadSettings", async () => {
-    await saveSettings({ tmdbKey: "k1", rawgKey: "", footballKey: "f", region: "BE" });
-    await expect(loadSettings()).resolves.toEqual({ tmdbKey: "k1", rawgKey: "", footballKey: "f", region: "BE" });
+    await saveSettings({ ...DEFAULT_SETTINGS, tmdbKey: "k1", footballKey: "f", region: "BE" });
+    await expect(loadSettings()).resolves.toEqual({ ...DEFAULT_SETTINGS, tmdbKey: "k1", footballKey: "f", region: "BE" });
   });
 });

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Form, Input, Select, Button, Card, Typography, Space } from "antd";
+import { Form, Input, Select, Button, Card, Typography, Space, Tabs } from "antd";
 import { useSettings, type Settings } from "../lib/settings";
 import { ExternalLink } from "../components/ExternalLink";
+import { PluginSettings } from "../components/PluginSettings";
 
 const { Text } = Typography;
 
@@ -18,7 +19,7 @@ const REGIONS = [
   { code: "CA", label: "Canada" },
 ];
 
-export function SettingsPage() {
+function ApiKeysTab() {
   const { settings, save } = useSettings();
   const [form] = Form.useForm();
   const [saved, setSaved] = useState(false);
@@ -33,40 +34,39 @@ export function SettingsPage() {
   };
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto" }}>
+    <Card>
+      <Form form={form} onFinish={onFinish} layout="vertical">
+        {KEYS.map((k) => (
+          <Form.Item key={k.field} label={k.label} name={k.field} rules={[{ required: false }]}>
+            <Input.Password autoComplete="off" spellCheck={false} visibilityToggle />
+            <Text type="secondary" style={{ fontSize: "0.85rem", display: "block", marginTop: 4 }}>
+              {k.help}{" "}
+              <ExternalLink href={k.url}>Obtenir une clé</ExternalLink>
+            </Text>
+          </Form.Item>
+        ))}
+        <Form.Item name="region" label="Pays pour « Où regarder »">
+          <Select options={REGIONS.map((r) => ({ label: r.label, value: r.code }))} style={{ width: "100%" }} />
+        </Form.Item>
+        <Form.Item>
+          <Space>
+            <Button type="primary" htmlType="submit">Enregistrer</Button>
+            {saved && <Text type="secondary">Enregistré.</Text>}
+          </Space>
+        </Form.Item>
+      </Form>
+    </Card>
+  );
+}
+
+export function SettingsPage() {
+  return (
+    <div style={{ maxWidth: 800, margin: "0 auto" }}>
       <h1>Réglages</h1>
-      <Text type="secondary" style={{ display: "block", marginBottom: 24 }}>
-        Les clés restent sur cet appareil. AniList (animes, mangas) ne demande pas de clé.
-      </Text>
-      <Card>
-        <Form form={form} onFinish={onFinish} layout="vertical">
-          {KEYS.map((k) => (
-            <Form.Item key={k.field} label={k.label} name={k.field} rules={[{ required: false }]}>
-              <Input.Password
-                autoComplete="off"
-                spellCheck={false}
-                visibilityToggle
-              />
-              <Text type="secondary" style={{ fontSize: "0.85rem", display: "block", marginTop: 4 }}>
-                {k.help}{" "}
-                <ExternalLink href={k.url}>Obtenir une clé</ExternalLink>
-              </Text>
-            </Form.Item>
-          ))}
-          <Form.Item name="region" label="Pays pour « Où regarder »">
-            <Select
-              options={REGIONS.map((r) => ({ label: r.label, value: r.code }))}
-              style={{ width: "100%" }}
-            />
-          </Form.Item>
-          <Form.Item>
-            <Space>
-              <Button type="primary" htmlType="submit">Enregistrer</Button>
-              {saved && <Text type="secondary">Enregistré.</Text>}
-            </Space>
-          </Form.Item>
-        </Form>
-      </Card>
+      <Tabs defaultActiveKey="api" items={[
+        { key: "api", label: "Clés API", children: <ApiKeysTab /> },
+        { key: "plugins", label: "Plugins", children: <PluginSettings /> },
+      ]} />
       <Text type="secondary" style={{ display: "block", marginTop: 16 }}>
         Données fournies par TMDB. Disponibilités : JustWatch. Animes et mangas : AniList. Jeux : RAWG.
         Football : football-data.org. Movyx n'est ni approuvé ni certifié par ces services.
