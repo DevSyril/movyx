@@ -181,19 +181,19 @@ export function TitlePage() {
         </Space>
       ),
     },
-      {
-        key: "sources",
-        label: "Sources",
-        children: (
-          <StreamSources
-            streams={streamsData}
-            mediaId={id}
-            source={source}
-            isLoading={streamsLoading}
-            error={streamsError as Error | null}
-          />
-        ),
-      },
+          {
+            key: "sources",
+            label: "Sources",
+            children: (
+              <StreamSources
+                streams={streamsData}
+                mediaId={id}
+                source={undefined}
+                isLoading={streamsLoading}
+                error={streamsError as Error | null}
+              />
+            ),
+          },
   ];
 
   return (

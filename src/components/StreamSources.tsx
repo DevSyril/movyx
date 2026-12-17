@@ -1,6 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from "react";
-import { Tabs, Button, Tag, Space, Spin, Alert, Typography, Modal } from "antd";
+import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { Tabs, Button, Tag, Space, Spin, Alert, Typography, Modal, message } from "antd";
 import type { StreamSource } from "../plugins/types";
+import type Hls from "hls.js";
 import { Icon } from "./Icon";
 
 const { Text } = Typography;
@@ -14,7 +15,7 @@ const SOURCE_LABELS: Record<string, string> = {
 interface StreamSourcesProps {
   streams: StreamSource[] | Record<string, StreamSource[]> | undefined;
   mediaId: string;
-  source: string;
+  source?: string;
   isLoading?: boolean;
   error?: Error | null;
 }
@@ -26,7 +27,7 @@ export function StreamSources({
   isLoading = false,
   error = null,
 }: StreamSourcesProps) {
-  const [activeSource, setActiveSource] = useState<string>(source);
+  const [activeSource, setActiveSource] = useState<string>("");
   const [playingStream, setPlayingStream] = useState<{ stream: StreamSource; sourceName: string } | null>(null);
 
   const handlePlay = useCallback((stream: StreamSource, sourceName: string) => {
@@ -57,52 +58,27 @@ export function StreamSources({
       const arrayBuffer = await response.arrayBuffer();
       const { writeFile } = await import("@tauri-apps/plugin-fs");
       await writeFile(filePath, new Uint8Array(arrayBuffer));
+      message.success("Téléchargement terminé");
     } catch (err) {
       console.error("Download failed:", err);
-      alert(`Échec du téléchargement: ${err instanceof Error ? err.message : "Erreur inconnue"}`);
+      message.error(`Échec du téléchargement: ${err instanceof Error ? err.message : "Erreur inconnue"}`);
     }
   }, [mediaId]);
 
-  if (isLoading) {
-    return (
-      <div style={{ padding: 32, textAlign: "center" }}>
-        <Spin size="large" />
-        <Text type="secondary" style={{ marginTop: 16, display: "block" }}>
-          Chargement des sources...
-        </Text>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Alert
-        message="Erreur de chargement"
-        description={error.message}
-        type="error"
-        showIcon
-        style={{ marginBottom: 16 }}
-      />
-    );
-  }
-
-  if (!streams) {
-    return <Text type="secondary" style={{ textAlign: "center", padding: 32 }}>Aucune source disponible</Text>;
-  }
-
-  const streamsBySource: Record<string, StreamSource[]> = Array.isArray(streams)
-    ? { [source]: streams }
-    : streams;
+  const streamsBySource: Record<string, StreamSource[]> = useMemo(() => {
+    if (!streams) return {};
+    return Array.isArray(streams)
+      ? (source ? { [source]: streams } : { default: streams })
+      : streams;
+  }, [streams, source]);
 
   const sourceKeys = Object.keys(streamsBySource);
 
-  if (sourceKeys.length === 0) {
-    return <Text type="secondary" style={{ textAlign: "center", padding: 32 }}>Aucun flux trouvé</Text>;
-  }
-
-  if (!sourceKeys.includes(activeSource)) {
-    setActiveSource(sourceKeys[0]);
-  }
+  useEffect(() => {
+    if (sourceKeys.length > 0 && (!activeSource || !sourceKeys.includes(activeSource))) {
+      setActiveSource(sourceKeys[0]);
+    }
+  }, [sourceKeys, activeSource]);
 
   const renderStreamItem = (stream: StreamSource, sourceName: string) => (
     <Space key={stream.url} style={{ width: "100%", alignItems: "center" }} wrap>
@@ -134,24 +110,57 @@ export function StreamSources({
     </Space>
   );
 
+  const tabsItems = useMemo(() => sourceKeys.map((key) => ({
+    key,
+    label: SOURCE_LABELS[key] || key,
+    children: streamsBySource[key].length === 0 ? (
+      <Text type="secondary" style={{ padding: 16, display: "block" }}>
+        Aucun flux disponible pour cette source
+      </Text>
+    ) : (
+      <Space direction="vertical" style={{ width: "100%", marginTop: 16 }}>
+        {streamsBySource[key].map((stream) => renderStreamItem(stream, key))}
+      </Space>
+    ),
+  })), [sourceKeys, streamsBySource]);
+
+  if (isLoading) {
+    return (
+      <div style={{ padding: 32, textAlign: "center" }}>
+        <Spin size="large" />
+        <Text type="secondary" style={{ marginTop: 16, display: "block" }}>
+          Chargement des sources...
+        </Text>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Alert
+        message="Erreur de chargement"
+        description={error.message}
+        type="error"
+        showIcon
+        style={{ marginBottom: 16 }}
+      />
+    );
+  }
+
+  if (!streams) {
+    return <Text type="secondary" style={{ textAlign: "center", padding: 32 }}>Aucune source disponible</Text>;
+  }
+
+  if (sourceKeys.length === 0) {
+    return <Text type="secondary" style={{ textAlign: "center", padding: 32 }}>Aucun flux trouvé</Text>;
+  }
+
   return (
     <>
       <Tabs
         defaultActiveKey={activeSource}
         onChange={setActiveSource}
-        items={sourceKeys.map((key) => ({
-          key,
-          label: SOURCE_LABELS[key] || key,
-          children: streamsBySource[key].length === 0 ? (
-            <Text type="secondary" style={{ padding: 16, display: "block" }}>
-              Aucun flux disponible pour cette source
-            </Text>
-          ) : (
-            <Space direction="vertical" style={{ width: "100%", marginTop: 16 }}>
-              {streamsBySource[key].map((stream) => renderStreamItem(stream, key))}
-            </Space>
-          ),
-        }))}
+        items={tabsItems}
       />
 
       <Modal
@@ -173,6 +182,7 @@ export function StreamSources({
 function VideoPlayer({ stream }: { stream: StreamSource }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -181,12 +191,13 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
     video.crossOrigin = "anonymous";
     video.src = stream.url;
 
-    let hlsInstance: any = null;
+    let hlsInstance: Hls | null = null;
 
     if (stream.type === "hls") {
-      import("hls.js").then((Hls) => {
-        if (Hls.default.isSupported()) {
-          hlsInstance = new Hls.default({
+      import("hls.js").then((HlsModule) => {
+        const Hls = HlsModule.default;
+        if (Hls.isSupported()) {
+          hlsInstance = new Hls({
             xhrSetup: (xhr: XMLHttpRequest) => {
               if (stream.headers) {
                 Object.entries(stream.headers).forEach(([key, value]) => {
@@ -200,10 +211,10 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
           });
           hlsInstance.loadSource(stream.url);
           hlsInstance.attachMedia(video);
-          hlsInstance.on(Hls.default.Events.ERROR, (_event: any, data: any) => {
+          hlsInstance.on(Hls.Events.ERROR, (_event: any, data: any) => {
             if (data.fatal) {
               setError("Erreur de lecture HLS");
-              hlsInstance.destroy();
+              hlsInstance?.destroy();
             }
           });
         } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
@@ -215,7 +226,7 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
     }
 
     video.play().catch(() => {
-      // Autoplay prevented, user will need to click play
+      setAutoplayBlocked(true);
     });
 
     return () => {
@@ -235,6 +246,26 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
         style={{ width: "100%", height: "100%" }}
         playsInline
       />
+      {autoplayBlocked && (
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "rgba(0,0,0,0.5)",
+            color: "white",
+            padding: 24,
+            pointerEvents: "none",
+          }}
+        >
+          <Text type="secondary">Cliquez sur play pour démarrer</Text>
+        </div>
+      )}
       {error && (
         <div
           style={{
