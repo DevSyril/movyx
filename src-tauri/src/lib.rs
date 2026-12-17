@@ -1,11 +1,16 @@
-use tauri_plugin_sql::{Migration, MigrationKind};
+use std::path::PathBuf;
+use tauri::Manager;
+use tauri_plugin_sql::{Migration, MigrationKind, DbInstances, DbPool};
+
+mod download;
 
 fn migrations() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "initial schema",
-        kind: MigrationKind::Up,
-        sql: r#"
+    vec![
+        Migration {
+            version: 1,
+            description: "initial schema",
+            kind: MigrationKind::Up,
+            sql: r#"
 CREATE TABLE watchlist (
   source TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -13,7 +18,7 @@ CREATE TABLE watchlist (
   title TEXT NOT NULL,
   poster TEXT,
   year INTEGER,
-  status TEXT NOT NULL DEFAULT 'todo',
+  status TEXT NOT DEFAULT 'todo',
   rating INTEGER,
   progress INTEGER NOT NULL DEFAULT 0,
   total INTEGER,
@@ -52,7 +57,32 @@ CREATE TABLE followed_teams (
   crest TEXT
 );
 "#,
-    }]
+        },
+        Migration {
+            version: 2,
+            description: "downloads table",
+            kind: MigrationKind::Up,
+            sql: r#"
+CREATE TABLE downloads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  media_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  local_path TEXT NOT NULL,
+  total_bytes INTEGER,
+  downloaded_bytes INTEGER DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  error TEXT,
+  quality TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(source, kind, media_id, quality)
+);
+"#,
+        },
+    ]
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -69,6 +99,28 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .setup(|app| {
+            let app_handle = app.handle().clone();
+            let db_instances: tauri::State<'_, DbInstances> = app.state();
+            let download_dir = PathBuf::from("downloads");
+            
+            let instances = tauri::async_runtime::block_on(async {
+                db_instances.0.read().await
+            });
+            
+            if let Some(DbPool::Sqlite(pool)) = instances.get("sqlite:movyx.db") {
+                app.manage(download::init_download_manager(app_handle, pool.clone(), download_dir));
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            download::download_media,
+            download::pause_download,
+            download::resume_download,
+            download::cancel_download,
+            download::list_downloads,
+            download::open_download_folder,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
