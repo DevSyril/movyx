@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind, DbInstances, DbPool};
 
-mod download;
+pub mod download;
 
 fn migrations() -> Vec<Migration> {
     vec![
@@ -18,7 +18,7 @@ CREATE TABLE watchlist (
   title TEXT NOT NULL,
   poster TEXT,
   year INTEGER,
-  status TEXT NOT DEFAULT 'todo',
+  status TEXT NOT NULL DEFAULT 'todo',
   rating INTEGER,
   progress INTEGER NOT NULL DEFAULT 0,
   total INTEGER,
@@ -120,6 +120,7 @@ pub fn run() {
             download::cancel_download,
             download::list_downloads,
             download::open_download_folder,
+            download::compute_checksum,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

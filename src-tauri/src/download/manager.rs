@@ -13,6 +13,17 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 
 #[derive(Debug)]
+struct SharedState {
+    downloaded_bytes: u64,
+    total_bytes: Option<u64>,
+    status: DownloadStatus,
+    cancelled: bool,
+    paused: bool,
+    last_progress_time: Instant,
+    last_progress_bytes: u64,
+}
+
+#[derive(Debug)]
 struct DownloadTask {
     id: DownloadId,
     url: String,
@@ -20,15 +31,9 @@ struct DownloadTask {
     headers: Option<reqwest::header::HeaderMap>,
     referrer: Option<String>,
     client: Client,
-    downloaded_bytes: Arc<Mutex<u64>>,
-    total_bytes: Arc<Mutex<Option<u64>>>,
-    status: Arc<Mutex<DownloadStatus>>,
-    cancelled: Arc<Mutex<bool>>,
-    paused: Arc<Mutex<bool>>,
-    #[allow(dead_code)]
+    state: Arc<Mutex<SharedState>>,
     start_time: Instant,
-    last_progress_time: Arc<Mutex<Instant>>,
-    last_progress_bytes: Arc<Mutex<u64>>,
+    flush_threshold: usize,
 }
 
 impl DownloadTask {
@@ -50,19 +55,25 @@ impl DownloadTask {
             headers,
             referrer,
             client,
-            downloaded_bytes: Arc::new(Mutex::new(0)),
-            total_bytes: Arc::new(Mutex::new(None)),
-            status: Arc::new(Mutex::new(DownloadStatus::Pending)),
-            cancelled: Arc::new(Mutex::new(false)),
-            paused: Arc::new(Mutex::new(false)),
+            state: Arc::new(Mutex::new(SharedState {
+                downloaded_bytes: 0,
+                total_bytes: None,
+                status: DownloadStatus::Pending,
+                cancelled: false,
+                paused: false,
+                last_progress_time: Instant::now(),
+                last_progress_bytes: 0,
+            })),
             start_time: Instant::now(),
-            last_progress_time: Arc::new(Mutex::new(Instant::now())),
-            last_progress_bytes: Arc::new(Mutex::new(0)),
+            flush_threshold: 8192,
         })
     }
 
-    async fn run(&self, app: &AppHandle, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        *self.status.lock().await = DownloadStatus::Downloading;
+    async fn run<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        {
+            let mut state = self.state.lock().await;
+            state.status = DownloadStatus::Downloading;
+        }
         self.emit_progress(app).await;
 
         let mut request = self.client.get(&self.url);
@@ -82,7 +93,8 @@ impl DownloadTask {
 
         if existing_size > 0 {
             request = request.header("Range", format!("bytes={}-", existing_size));
-            *self.downloaded_bytes.lock().await = existing_size;
+            let mut state = self.state.lock().await;
+            state.downloaded_bytes = existing_size;
         }
 
         let response = request.send().await?;
@@ -92,7 +104,10 @@ impl DownloadTask {
         } else {
             existing_size
         };
-        *self.total_bytes.lock().await = Some(total_bytes);
+        {
+            let mut state = self.state.lock().await;
+            state.total_bytes = Some(total_bytes);
+        }
 
         let mut file = fs::OpenOptions::new()
             .create(true)
@@ -104,28 +119,53 @@ impl DownloadTask {
         let mut buffer = Vec::new();
 
         while let Some(chunk_result) = futures::StreamExt::next(&mut stream).await {
-            if *self.cancelled.lock().await {
-                *self.status.lock().await = DownloadStatus::Cancelled;
+            let cancelled = {
+                let state = self.state.lock().await;
+                state.cancelled
+            };
+            if cancelled {
+                let mut state = self.state.lock().await;
+                state.status = DownloadStatus::Cancelled;
                 self.emit_progress(app).await;
+                self.update_db_cancelled(db).await.ok();
                 return Ok(());
             }
 
-            while *self.paused.lock().await {
-                if *self.cancelled.lock().await {
-                    *self.status.lock().await = DownloadStatus::Cancelled;
+            let paused = {
+                let state = self.state.lock().await;
+                state.paused
+            };
+            while paused {
+                let cancelled = {
+                    let state = self.state.lock().await;
+                    state.cancelled
+                };
+                if cancelled {
+                    let mut state = self.state.lock().await;
+                    state.status = DownloadStatus::Cancelled;
                     self.emit_progress(app).await;
+                    self.update_db_cancelled(db).await.ok();
                     return Ok(());
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
+                
+                let paused = {
+                    let state = self.state.lock().await;
+                    state.paused
+                };
+                if !paused { break; }
             }
 
             let chunk = chunk_result?;
             buffer.extend_from_slice(&chunk);
             
-            if buffer.len() >= 8192 {
+            if buffer.len() >= self.flush_threshold {
                 file.write_all(&buffer).await?;
                 file.flush().await?;
-                *self.downloaded_bytes.lock().await += buffer.len() as u64;
+                {
+                    let mut state = self.state.lock().await;
+                    state.downloaded_bytes += buffer.len() as u64;
+                }
                 buffer.clear();
                 self.emit_progress(app).await;
             }
@@ -134,13 +174,19 @@ impl DownloadTask {
         if !buffer.is_empty() {
             file.write_all(&buffer).await?;
             file.flush().await?;
-            *self.downloaded_bytes.lock().await += buffer.len() as u64;
+            {
+                let mut state = self.state.lock().await;
+                state.downloaded_bytes += buffer.len() as u64;
+            }
         }
 
         file.shutdown().await?;
         drop(file);
 
-        *self.status.lock().await = DownloadStatus::Completed;
+        {
+            let mut state = self.state.lock().await;
+            state.status = DownloadStatus::Completed;
+        }
         self.emit_progress(app).await;
 
         self.update_db_completed(db).await?;
@@ -156,38 +202,43 @@ impl DownloadTask {
     }
 
     async fn pause(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        *self.paused.lock().await = true;
-        *self.status.lock().await = DownloadStatus::Paused;
+        let mut state = self.state.lock().await;
+        state.paused = true;
+        state.status = DownloadStatus::Paused;
         Ok(())
     }
 
-    async fn resume(&self, app: &AppHandle, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        *self.paused.lock().await = false;
-        *self.status.lock().await = DownloadStatus::Downloading;
+    async fn resume<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        {
+            let mut state = self.state.lock().await;
+            state.paused = false;
+            state.status = DownloadStatus::Downloading;
+        }
         self.emit_progress(app).await;
         self.run(app, db).await
     }
 
     async fn cancel(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        *self.cancelled.lock().await = true;
-        *self.status.lock().await = DownloadStatus::Cancelled;
+        let mut state = self.state.lock().await;
+        state.cancelled = true;
+        state.status = DownloadStatus::Cancelled;
         Ok(())
     }
 
-    async fn emit_progress(&self, app: &AppHandle) {
-        let downloaded = *self.downloaded_bytes.lock().await;
-        let total = *self.total_bytes.lock().await;
-        let status = self.status.lock().await.clone();
+    async fn emit_progress<R: tauri::Runtime>(&self, app: &AppHandle<R>) {
+        let (downloaded, total, status) = {
+            let state = self.state.lock().await;
+            (state.downloaded_bytes, state.total_bytes, state.status.clone())
+        };
         
         let now = Instant::now();
-        let mut last_time = self.last_progress_time.lock().await;
-        let mut last_bytes = self.last_progress_bytes.lock().await;
+        let mut state = self.state.lock().await;
         
-        let speed = if now.duration_since(*last_time).as_secs_f64() > 0.5 {
-            let elapsed = now.duration_since(*last_time).as_secs_f64();
-            let bytes_diff = downloaded.saturating_sub(*last_bytes);
-            *last_time = now;
-            *last_bytes = downloaded;
+        let speed = if now.duration_since(state.last_progress_time).as_secs_f64() > 0.5 {
+            let elapsed = now.duration_since(state.last_progress_time).as_secs_f64();
+            let bytes_diff = downloaded.saturating_sub(state.last_progress_bytes);
+            state.last_progress_time = now;
+            state.last_progress_bytes = downloaded;
             Some((bytes_diff as f64 / elapsed) as u64)
         } else {
             None
@@ -207,8 +258,10 @@ impl DownloadTask {
     }
 
     async fn update_db_completed(&self, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let downloaded = *self.downloaded_bytes.lock().await;
-        let total = *self.total_bytes.lock().await;
+        let (downloaded, total) = {
+            let state = self.state.lock().await;
+            (state.downloaded_bytes, state.total_bytes)
+        };
         let now = chrono::Utc::now().to_rfc3339();
         
         sqlx::query(
@@ -224,19 +277,40 @@ impl DownloadTask {
         
         Ok(())
     }
+
+    async fn update_db_cancelled(&self, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let (downloaded, total) = {
+            let state = self.state.lock().await;
+            (state.downloaded_bytes, state.total_bytes)
+        };
+        let now = chrono::Utc::now().to_rfc3339();
+        
+        sqlx::query(
+            "UPDATE downloads SET downloaded_bytes = ?, total_bytes = ?, status = ?, updated_at = ? WHERE id = ?"
+        )
+        .bind(downloaded as i64)
+        .bind(total.unwrap_or(0) as i64)
+        .bind(DownloadStatus::Cancelled.to_string())
+        .bind(now)
+        .bind(self.id.0)
+        .execute(db)
+        .await?;
+        
+        Ok(())
+    }
 }
 
-pub struct DownloadManager {
+pub struct DownloadManager<R: tauri::Runtime> {
     tasks: DashMap<DownloadId, Arc<DownloadTask>>,
-    app: AppHandle,
+    app: AppHandle<R>,
     db: SqlitePool,
     #[allow(dead_code)]
     download_dir: PathBuf,
     next_id: Arc<Mutex<i64>>,
 }
 
-impl DownloadManager {
-    pub fn new(app: AppHandle, db: SqlitePool, download_dir: PathBuf) -> Self {
+impl<R: tauri::Runtime> DownloadManager<R> {
+    pub fn new(app: AppHandle<R>, db: SqlitePool, download_dir: PathBuf) -> Self {
         Self {
             tasks: DashMap::new(),
             app,
@@ -291,8 +365,8 @@ impl DownloadManager {
         let db = self.db.clone();
         tokio::spawn(async move {
             if let Err(e) = task.run(&app, &db).await {
-                let mut status = task.status.lock().await;
-                *status = DownloadStatus::Failed;
+                let mut state = task.state.lock().await;
+                state.status = DownloadStatus::Failed;
                 task.emit_progress(&app).await;
                 
                 let now = chrono::Utc::now().to_rfc3339();
@@ -316,19 +390,39 @@ impl DownloadManager {
         if let Some(task) = self.tasks.get(&id) {
             task.pause().await?;
             self.emit_progress(id).await;
+            
+            let now = chrono::Utc::now().to_rfc3339();
+            sqlx::query(
+                "UPDATE downloads SET status = ?, updated_at = ? WHERE id = ?"
+            )
+            .bind(DownloadStatus::Paused.to_string())
+            .bind(now)
+            .bind(id.0)
+            .execute(&self.db)
+            .await?;
         }
         Ok(())
     }
 
     pub async fn resume(&self, id: DownloadId) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(task) = self.tasks.get(&id) {
+            let now = chrono::Utc::now().to_rfc3339();
+            sqlx::query(
+                "UPDATE downloads SET status = ?, updated_at = ? WHERE id = ?"
+            )
+            .bind(DownloadStatus::Downloading.to_string())
+            .bind(now)
+            .bind(id.0)
+            .execute(&self.db)
+            .await?;
+            
             let app = self.app.clone();
             let db = self.db.clone();
             let task_clone = task.clone();
             tokio::spawn(async move {
                 if let Err(e) = task_clone.resume(&app, &db).await {
-                    let mut status = task_clone.status.lock().await;
-                    *status = DownloadStatus::Failed;
+                    let mut state = task_clone.state.lock().await;
+                    state.status = DownloadStatus::Failed;
                     task_clone.emit_progress(&app).await;
                     
                     let now = chrono::Utc::now().to_rfc3339();
@@ -418,7 +512,6 @@ impl DownloadManager {
         Ok(())
     }
 
-    #[allow(dead_code)]
     pub async fn compute_checksum(&self, path: &Path) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let mut file = fs::File::open(path).await?;
         let mut hasher = Sha256::new();
