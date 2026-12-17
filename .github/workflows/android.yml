@@ -34,6 +34,16 @@ jobs:
           ndk-version: r27c
           cmdline-tools-version: latest
 
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -73,7 +83,7 @@ jobs:
           NODE_ENV: production
 
       - name: Build Android APK (ARM64)
-        run: cargo tauri android build --target aarch64
+        run: cargo tauri android build --target aarch64-linux-android
         working-directory: src-tauri
         env:
           TAURI_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_KEY_PASSWORD }}
@@ -82,7 +92,7 @@ jobs:
           TAURI_KEYSTORE_ALIAS: ${{ secrets.TAURI_KEYSTORE_ALIAS }}
 
       - name: Build Android APK (x86_64)
-        run: cargo tauri android build --target x86_64
+        run: cargo tauri android build --target x86_64-linux-android
         working-directory: src-tauri
         env:
           TAURI_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_KEY_PASSWORD }}
@@ -95,7 +105,7 @@ jobs:
         if: success()
         with:
           name: movyx-arm64-apk
-          path: src-tauri/target/aarch64/release/bundle/apk/*.apk
+          path: src-tauri/target/aarch64-linux-android/release/bundle/apk/*.apk
           retention-days: 30
 
       - name: Upload x86_64 APK
@@ -103,5 +113,5 @@ jobs:
         if: success()
         with:
           name: movyx-x86_64-apk
-          path: src-tauri/target/x86_64/release/bundle/apk/*.apk
+          path: src-tauri/target/x86_64-linux-android/release/bundle/apk/*.apk
           retention-days: 30

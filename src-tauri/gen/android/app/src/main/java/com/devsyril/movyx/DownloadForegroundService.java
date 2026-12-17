@@ -26,17 +26,22 @@ public class DownloadForegroundService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) {
+            return START_STICKY;
+        }
+
         String title = intent.getStringExtra("title");
         String description = intent.getStringExtra("description");
         int progress = intent.getIntExtra("progress", 0);
         boolean isIndeterminate = intent.getBooleanExtra("indeterminate", false);
 
         Notification notification = buildNotification(title, description, progress, isIndeterminate);
-        int serviceType = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
+            int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
+            startForeground(NOTIFICATION_ID, notification, serviceType);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
         }
-        startForeground(NOTIFICATION_ID, notification, serviceType);
 
         return START_STICKY;
     }
