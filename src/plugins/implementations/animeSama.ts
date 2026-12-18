@@ -1,4 +1,4 @@
-import type { ScraperPlugin, StreamSource, SearchOpts, MediaKind } from '../types';
+import type { ScraperPlugin, StreamSource, SearchOpts } from '../types';
 import type { MediaItem, MediaDetails } from '../../media/types';
 import { createPluginHttpClient } from '../http';
 
@@ -137,7 +137,6 @@ export const animeSama: ScraperPlugin = {
   name: 'anime-sama.tv',
   baseUrl: 'https://anime-sama.tv',
   supports: ['anime'],
-  detailPath: (id: string, _kind: MediaKind) => `/anime/${id}`,
   search: async (q: string, _opts: SearchOpts): Promise<MediaItem[]> => {
     try {
       const searchUrl = `/search/${encodeURIComponent(q)}`;

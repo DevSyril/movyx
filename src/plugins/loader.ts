@@ -1,6 +1,5 @@
-import { registerPlugin, registry, getPluginsForKind, getAllPlugins } from './registry';
+import { registerPlugin, registry, getPluginsForKind } from './registry';
 import type { ScraperPlugin, SearchOpts, MediaKind } from './types';
-import type { MediaItem } from '../media/types';
 import { toast } from '../lib/toast';
 
 const modules = import.meta.glob('./implementations/*.ts', { eager: true });
@@ -25,21 +24,20 @@ export interface PluginSearchResult {
   error?: string;
 }
 
-function getSupportedKinds(): MediaKind[] {
-  const kindsSet = new Set<MediaKind>();
-  for (const plugin of getAllPlugins()) {
-    for (const kind of plugin.supports) {
-      kindsSet.add(kind);
-    }
-  }
-  return Array.from(kindsSet);
-}
+type MediaItem = {
+  source: string;
+  kind: MediaKind;
+  id: string;
+  title: string;
+  year?: number;
+  poster?: string;
+};
 
 export async function searchAllPlugins(
   q: string,
   opts: SearchOpts = {}
 ): Promise<PluginSearchResult[]> {
-  const kinds: MediaKind[] = opts.kind ? [opts.kind] : getSupportedKinds();
+  const kinds: MediaKind[] = opts.kind ? [opts.kind] : ['movie', 'tv', 'anime', 'manga', 'game'];
   const searches: Promise<PluginSearchResult>[] = [];
 
   for (const kind of kinds) {

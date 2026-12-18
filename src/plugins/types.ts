@@ -38,5 +38,4 @@ export interface ScraperPlugin {
     dest: string,
     onProgress: (p: number) => void,
   ) => Promise<void>;
-  detailPath?: (id: string, kind: MediaKind) => string;
 }

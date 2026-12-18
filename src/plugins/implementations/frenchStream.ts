@@ -1,4 +1,4 @@
-import type { ScraperPlugin, StreamSource, SearchOpts, MediaKind } from '../types';
+import type { ScraperPlugin, StreamSource, SearchOpts } from '../types';
 import type { MediaItem, MediaDetails } from '../../media/types';
 import { createPluginHttpClient } from '../http';
 
@@ -105,7 +105,6 @@ export const frenchStream: ScraperPlugin = {
   name: 'french-stream.net',
   baseUrl: 'https://french-stream.net',
   supports: ['movie', 'tv'],
-  detailPath: (id: string, kind: MediaKind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
   search: async (q: string, _opts: SearchOpts): Promise<MediaItem[]> => {
     try {
       const searchUrl = `/search/${encodeURIComponent(q)}`;
