@@ -103,7 +103,8 @@ export function TitleStage(props: TitleStageProps) {
         >
           <Icon name={panelOpen ? "chevron-left" : "chevron-right"} size={18} />
         </button>
-        <div className="stage-panel__body" inert={!panelOpen}>
+        {/* On a phone the panel sits under the video and cannot be collapsed. */}
+        <div className="stage-panel__body" inert={!panelOpen && !isNarrow()}>
           <button type="button" className="stage-panel__back" onClick={onClose}>
             <Icon name="close" size={16} /> Infos
           </button>
@@ -141,6 +142,8 @@ export function TitleStage(props: TitleStageProps) {
     </section>
   );
 }
+
+const isNarrow = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 860px)").matches === true;
 
 const TYPE_LABEL: Record<StreamSource["type"], string> = { iframe: "intégré", hls: "HLS", mp4: "MP4", dash: "DASH" };
 

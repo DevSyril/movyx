@@ -776,3 +776,82 @@ img.fb-comp__emblem { background: #fff; border-radius: 8px; padding: 3px; }
 /* Option bars (Segmented) wider than a phone scroll within themselves, not the page. */
 .shell__main .ant-segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .shell__main .ant-segmented::-webkit-scrollbar { display: none; }
+
+/* Touch screens: the page scrolls by swiping, a visible scrollbar only takes room. */
+@media (pointer: coarse) {
+  html { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
+
+/* Player on a phone: the video on top at its own ratio, the controls under it in the page. */
+@media (max-width: 860px) {
+  .title-stage--playing {
+    height: auto; min-height: 100vh; min-height: 100svh;
+    display: flex; flex-direction: column;
+    padding: var(--bar-h) 0 calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px);
+  }
+  .title-stage--playing .title-stage__screen {
+    position: relative; inset: auto; flex: none;
+    width: 100%; aspect-ratio: 16 / 9; background: #000;
+  }
+  .title-stage__download {
+    position: static; transform: none;
+    width: auto; height: 44px; margin: 12px var(--gutter) 0;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    border-radius: 10px; font: inherit; font-weight: 600; font-size: .9375rem;
+  }
+  .title-stage__download::after { content: attr(title); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage-panel, .stage-panel--closed {
+    position: static; transform: none; width: auto;
+    margin: 12px var(--gutter) 0;
+  }
+  .stage-panel__toggle { display: none; }
+  .stage-panel__body {
+    overflow: visible; gap: 18px;
+    border: 1px solid #222; border-radius: 12px;
+    background: #0e0e0e; backdrop-filter: none;
+  }
+  .episode-picker__grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+  .episode-picker__ep { height: 40px; }
+}
+
+/* Watchlist */
+.watch-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 20px; }
+.watch-filters .ant-select { flex: 1 1 150px; max-width: 220px; }
+.watch-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+}
+.watch-item {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start;
+  padding: 12px; border: 1px solid #1f1f1f; border-radius: 12px; background: #0e0e0e;
+}
+.watch-item__poster {
+  width: 64px; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden;
+  display: grid; place-items: center; background: #1a1a1a; color: var(--text-faint);
+}
+.watch-item__poster img { width: 100%; height: 100%; object-fit: cover; }
+.watch-item__body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.watch-item__title {
+  color: var(--text); font-weight: 600; text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.watch-item__title:hover { color: var(--accent); }
+.watch-item__meta { color: var(--text-faint); font-size: .8125rem; }
+.watch-item__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; }
+.watch-item__progress {
+  display: inline-flex; align-items: center; gap: 2px;
+  border: 1px solid #2a2a2a; border-radius: 999px; padding: 2px;
+  font-size: .875rem; font-variant-numeric: tabular-nums;
+}
+.watch-item__progress > span { min-width: 56px; text-align: center; }
+.watch-item__progress button, .watch-item__remove {
+  display: grid; place-items: center; border: 0; background: transparent;
+  color: var(--text-dim); cursor: pointer; border-radius: 999px;
+}
+.watch-item__progress button { width: 28px; height: 28px; }
+.watch-item__progress button:hover { background: #222; color: var(--text); }
+.watch-item__rating.ant-rate { font-size: 14px; }
+.watch-item__rating.ant-rate .ant-rate-star:not(:last-child) { margin-inline-end: 3px; }
+.watch-item__remove { width: 36px; height: 36px; }
+.watch-item__remove:hover { background: rgba(255, 77, 79, .12); color: #ff4d4f; }

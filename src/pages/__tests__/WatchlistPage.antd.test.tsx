@@ -1,16 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt } from "../../test/render";
 
-const mockData = [
-  { source: "tmdb", kind: "movie", id: "1", title: "Dune", year: 2021, poster: "", progress: 0, total: 1, rating: null, status: "todo" as const },
-  { source: "tmdb", kind: "tv", id: "2", title: "Severance", year: 2022, poster: "", progress: 1, total: 10, rating: 8, status: "watching" as const },
+const at = "2026-12-01T10:00:00Z";
+let mockData = [
+  { source: "tmdb", kind: "movie", id: "1", title: "Dune", year: 2021, poster: "", progress: 0, total: 1, rating: null, status: "todo" as const, updatedAt: at },
+  { source: "tmdb", kind: "tv", id: "2", title: "Severance", year: 2022, poster: "", progress: 1, total: 10, rating: 8, status: "watching" as const, updatedAt: at },
 ];
 
 vi.mock("../../watchlist/repo", () => ({
   listWatchlist: async (tab: string) => mockData.filter((e) => e.status === tab),
-  removeEntry: vi.fn(),
+  removeEntry: vi.fn(async (entry: { id: string }) => {
+    mockData = mockData.filter((e) => e.id !== entry.id);
+  }),
   setProgress: vi.fn(),
   setRating: vi.fn(),
 }));
@@ -33,16 +36,15 @@ describe("WatchlistPage (Ant Design)", () => {
     expect(select).toBeInTheDocument();
   });
 
-  it("renders watchlist items with Ant Design Table", async function() {
+  it("renders each entry as a card with its type and year", async function() {
     renderAt(<WatchlistPage />);
     // Default tab is "todo", so only Dune should show
     expect(await screen.findByText("Dune")).toBeInTheDocument();
+    expect(screen.queryByText("Severance")).not.toBeInTheDocument();
     // Switch to "watching" tab
     await userEvent.click(screen.getByRole("tab", { name: /en cours/i }));
-    expect(await screen.findByText("Severance")).toBeInTheDocument();
-    // Check for Table instead of Cards
-    const table = document.querySelector(".ant-table");
-    expect(table).toBeInTheDocument();
+    const card = (await screen.findByText("Severance")).closest(".watch-item");
+    expect(card).toHaveTextContent("Série / émission · 2022");
   });
 
   it("renders progress controls with Ant Design Button and Rate", async function() {
@@ -58,12 +60,11 @@ describe("WatchlistPage (Ant Design)", () => {
     expect(rateStars.length).toBeGreaterThan(0);
   });
 
-  it("renders delete button with Ant Design Button danger", async function() {
+  it("removes an entry and refreshes the list", async function() {
     renderAt(<WatchlistPage />);
     await userEvent.click(screen.getByRole("tab", { name: /en cours/i }));
     await screen.findByText("Severance");
-    const deleteBtn = screen.getByRole("button", { name: /retirer/i });
-    expect(deleteBtn).toBeInTheDocument();
-    expect(deleteBtn).toHaveClass("ant-btn-dangerous");
+    await userEvent.click(screen.getByRole("button", { name: "Retirer Severance" }));
+    await waitFor(() => expect(screen.queryByText("Severance")).not.toBeInTheDocument());
   });
 });

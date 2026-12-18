@@ -3,6 +3,7 @@ use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind, DbInstances, DbPool};
 
 pub mod capture;
+pub mod guard;
 pub mod download;
 
 fn migrations() -> Vec<Migration> {
@@ -155,9 +156,31 @@ pub fn run() {
             });
         })
         .setup(|app| {
+            // The main window is built here (create: false in tauri.conf.json) to guard it
+            // from the start: no navigation away from the app, no popups.
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+                .ok_or("no window labelled main in tauri.conf.json")?;
+            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_navigation(guard::is_allowed_navigation)
+                .initialization_script_for_all_frames(include_str!("player_capture.js"));
+            #[cfg(desktop)]
+            let window = window.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+            window.build()?;
+
             let app_handle = app.handle().clone();
             let db_instances: tauri::State<'_, DbInstances> = app.state();
-            let download_dir = PathBuf::from("downloads");
+            // Downloads saved without a dialog (Android) live in the app's private data folder.
+            let download_dir = app
+                .path()
+                .app_data_dir()
+                .map(|d| d.join("downloads"))
+                .unwrap_or_else(|_| PathBuf::from("downloads"));
             
             let instances = tauri::async_runtime::block_on(async {
                 db_instances.0.read().await

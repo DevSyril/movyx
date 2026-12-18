@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isAndroid } from "../lib/platform";
 import { Table, Tag, Button, Space, Progress, Empty, Typography, message, Popconfirm } from "antd";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -205,7 +206,8 @@ export function DownloadsPage() {
                 Lire
               </Button>
             )}
-            {record.status === "completed" && (
+            {/* Android keeps downloads in the app's private folder: no file manager can open it. */}
+            {record.status === "completed" && !isAndroid() && (
               <Button
                 type="text"
                 icon={<Icon name="folder" />}

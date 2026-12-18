@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt } from "../../test/render";
 import type { StreamSource } from "../../plugins/types";
+import { resetPlayerCaptures } from "../../lib/playerCapture";
 
 const save = vi.fn();
 const downloadMedia = vi.fn();
@@ -58,10 +59,12 @@ describe("TitlePage - download", () => {
     vi.clearAllMocks();
     localStorage.clear();
     listDownloads.mockResolvedValue([]);
+    resetPlayerCaptures();
     (window as unknown as { __TAURI__?: unknown }).__TAURI__ = {};
   });
   afterEach(() => {
     delete (window as unknown as { __TAURI__?: unknown }).__TAURI__;
+    vi.restoreAllMocks();
   });
 
   it("downloads the direct stream from the cover, with the episode in the file name", async () => {
@@ -111,7 +114,7 @@ describe("TitlePage - download", () => {
     await renderPage();
     const btn = await coverButton();
     expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute("title", expect.stringMatching(/application desktop/i));
+    expect(btn).toHaveAttribute("title", expect.stringMatching(/disponible dans l'application/i));
   });
 
   it("plays this episode's completed download from disk first, and does not offer to download it again", async () => {
@@ -186,5 +189,77 @@ describe("TitlePage - download", () => {
     await userEvent.click(await coverButton());
     await waitFor(() => expect(downloadMedia).toHaveBeenCalledWith(expect.objectContaining({ url: "https://cdn/480.mp4", quality: "480p" })));
     expect(localStorage.getItem("movyx-download-quality")).toBe("480");
+  });
+
+  describe("with the playlist seen while the player played", () => {
+    const vidyPage = "https://www.vidy.st/tv/9/2/5";
+    const playerPosts = (origin = "https://www.vidy.st") =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin,
+          data: { type: "movyx:stream", url: "https://cdn.example/vd/x/index-s1080p.m3u8?s=tok", page: `${vidyPage}/` },
+        }),
+      );
+    const onAndroid = () =>
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14; SM-A546B) Mobile");
+
+    it("on Android, asks to start playback first, without saving anything", async () => {
+      onAndroid();
+      pluginStreams = [{ url: vidyPage, quality: "Auto", type: "iframe" }];
+      await renderPage();
+
+      await waitFor(async () => expect(await coverButton()).toBeEnabled());
+      await userEvent.click(await coverButton());
+      expect((await screen.findAllByText(/lance d.abord la lecture/i)).length).toBeGreaterThan(0);
+      expect(save).not.toHaveBeenCalled();
+      expect(captureStream).not.toHaveBeenCalled();
+      expect(downloadMedia).not.toHaveBeenCalled();
+    });
+
+    it("on Android, downloads it into the app's folder, with no dialog and no hidden window", async () => {
+      onAndroid();
+      pluginStreams = [{ url: vidyPage, quality: "Auto", type: "iframe" }];
+      downloadMedia.mockResolvedValue(1);
+      await renderPage();
+      playerPosts();
+
+      await waitFor(async () => expect(await coverButton()).toBeEnabled());
+      await userEvent.click(await coverButton());
+      await waitFor(() =>
+        expect(downloadMedia).toHaveBeenCalledWith(
+          expect.objectContaining({
+            url: "https://cdn.example/vd/x/index-s720p.m3u8?s=tok", referrer: "https://www.vidy.st/",
+            dest: "Severance - S02E05 - 720p.m3u8", format: "hls",
+          }),
+        ),
+      );
+      expect(save).not.toHaveBeenCalled();
+      expect(captureStream).not.toHaveBeenCalled();
+    });
+
+    it("on desktop, skips the hidden capture window", async () => {
+      pluginStreams = [{ url: vidyPage, quality: "Auto", type: "iframe" }];
+      save.mockResolvedValue("/home/me/Severance.m3u8");
+      downloadMedia.mockResolvedValue(1);
+      await renderPage();
+      playerPosts();
+
+      await waitFor(async () => expect(await coverButton()).toBeEnabled());
+      await userEvent.click(await coverButton());
+      await waitFor(() => expect(downloadMedia).toHaveBeenCalledWith(expect.objectContaining({ dest: "/home/me/Severance.m3u8" })));
+      expect(captureStream).not.toHaveBeenCalled();
+    });
+
+    it("ignores the same message from another site", async () => {
+      onAndroid();
+      pluginStreams = [{ url: vidyPage, quality: "Auto", type: "iframe" }];
+      await renderPage();
+      playerPosts("https://ads.example");
+
+      await waitFor(async () => expect(await coverButton()).toBeEnabled());
+      await userEvent.click(await coverButton());
+      expect((await screen.findAllByText(/lance d.abord la lecture/i)).length).toBeGreaterThan(0);
+      expect(downloadMedia).not.toHaveBeenCalled();
+    });
   });
 });

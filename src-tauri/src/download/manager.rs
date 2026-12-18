@@ -423,6 +423,24 @@ pub async fn remove_download_files(path: &Path, hls: bool) -> std::io::Result<()
     Ok(())
 }
 
+/// Where a download given only a file name goes: `dir/name`, or `dir/name (2)` and so on when
+/// that file or its HLS parts folder already exists. Only the name is kept from `requested`.
+pub fn unique_dest(dir: &Path, requested: &Path) -> PathBuf {
+    let name = requested.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = if name.is_empty() || name == ".." { "video".to_string() } else { name };
+    let first = dir.join(&name);
+    let stem = first.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = first.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let taken = |p: &Path| p.exists() || p.with_file_name(parts_dir_name(p)).exists();
+    let mut candidate = first;
+    let mut n = 2;
+    while taken(&candidate) {
+        candidate = dir.join(format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    candidate
+}
+
 /// Folder next to an HLS playlist holding its segments: `Show.m3u8` → `Show.parts`.
 pub fn parts_dir_name(playlist: &Path) -> String {
     format!("{}.parts", playlist.file_stem().unwrap_or_default().to_string_lossy())
@@ -463,6 +481,13 @@ impl<R: tauri::Runtime> DownloadManager<R> {
         episode: Option<i64>,
         max_height: Option<u32>,
     ) -> Result<DownloadId, Box<dyn std::error::Error + Send + Sync>> {
+        // A bare file name (Android: no save dialog) goes into the app's own downloads folder.
+        let dest = if dest.is_absolute() {
+            dest
+        } else {
+            fs::create_dir_all(&self.download_dir).await?;
+            unique_dest(&self.download_dir, &dest)
+        };
         let now = chrono::Utc::now().to_rfc3339();
         // The row id is the download id: it stays valid across restarts.
         let row = sqlx::query(
@@ -687,6 +712,30 @@ impl<R: tauri::Runtime> DownloadManager<R> {
         if let Some(task) = self.tasks.get(&id) {
             task.emit_progress(&self.app).await;
         }
+    }
+}
+
+#[cfg(test)]
+mod dest_tests {
+    use super::unique_dest;
+    use std::path::Path;
+
+    #[test]
+    fn a_bare_name_lands_in_the_folder_without_overwriting() {
+        let dir = std::env::temp_dir().join(format!("movyx-dest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(unique_dest(&dir, Path::new("Dune - 720p.m3u8")), dir.join("Dune - 720p.m3u8"));
+
+        std::fs::write(dir.join("Dune - 720p.m3u8"), "").unwrap();
+        assert_eq!(unique_dest(&dir, Path::new("Dune - 720p.m3u8")), dir.join("Dune - 720p (2).m3u8"));
+
+        // A leftover parts folder counts as taken too.
+        std::fs::create_dir_all(dir.join("Dune - 720p (2).parts")).unwrap();
+        assert_eq!(unique_dest(&dir, Path::new("Dune - 720p.m3u8")), dir.join("Dune - 720p (3).m3u8"));
+
+        // Only the name is used: no way out of the folder.
+        assert_eq!(unique_dest(&dir, Path::new("../../etc/x.mp4")), dir.join("x.mp4"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

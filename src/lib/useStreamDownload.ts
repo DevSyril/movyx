@@ -6,6 +6,8 @@ import { captureStream, downloadMedia } from "../api/download";
 import { heightOf, vidyRendition } from "./downloadQuality";
 import type { MediaDetails } from "../media/types";
 import { saveOfflineDetails } from "../offline/details";
+import { isAndroid } from "./platform";
+import { capturedFor, listenToPlayers } from "./playerCapture";
 
 export { isTauri } from "./platform";
 
@@ -37,10 +39,14 @@ interface Media {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
 
-/** Asks where to save, then hands the stream to the native downloader. */
+/** Shown when an embedded player has not been started yet on Android. */
+export const PLAY_FIRST = "lance d'abord la lecture de la vidéo, puis appuie à nouveau sur Télécharger";
+
+/** Asks where to save (desktop), then hands the stream to the native downloader. */
 export function useStreamDownload({ title, kind, mediaId, details }: Media) {
   const [phase, setPhase] = useState<DownloadPhase>(null);
   const queryClient = useQueryClient();
+  listenToPlayers();
 
   const download = useCallback(
     async ({ sourceId, stream, episode, maxHeight }: Target) => {
@@ -48,21 +54,29 @@ export function useStreamDownload({ title, kind, mediaId, details }: Media) {
       const episodeTag = episode && `S${pad(episode.season)}E${pad(episode.episode)}`;
       setPhase("save");
       try {
-        const { save } = await import("@tauri-apps/plugin-dialog");
         const captured = isCapturable(stream);
         const ext = stream.type === "hls" || captured ? "m3u8" : "mp4";
         // A playlist's rendition is picked while downloading: name the file after the limit.
         const adaptive = (stream.type === "hls" || captured) && !heightOf(stream.quality);
         const savedQuality = adaptive && maxHeight ? `${maxHeight}p` : stream.quality;
         const name = safeName([title, episodeTag, savedQuality].filter(Boolean).join(" - "));
-        const dest = await save({ defaultPath: `${name}.${ext}`, filters: [{ name: "Vidéo", extensions: [ext] }] });
-        if (!dest) return;
+        // The playlist the embedded player loaded while the person watched.
+        const seen = captured ? capturedFor(stream.url) : null;
+        if (captured && !seen && isAndroid()) throw new Error(PLAY_FIRST);
 
-        // Embedded player: let it start in a hidden window and take the playlist it loads.
-        // Done after the dialog, so the playlist's token is fresh when the download starts.
+        // Android: no dialog, the file goes into the app's own downloads folder (Rust side).
+        let dest: string | null = `${name}.${ext}`;
+        if (!isAndroid()) {
+          const { save } = await import("@tauri-apps/plugin-dialog");
+          dest = await save({ defaultPath: dest, filters: [{ name: "Vidéo", extensions: [ext] }] });
+          if (!dest) return;
+        }
+
+        // Embedded player: use what it loaded, or (desktop) let it start in a hidden window
+        // and take the playlist it loads. Done after the dialog, so the token is fresh.
         if (captured) {
           setPhase("capture");
-          const found = await captureStream(stream.url);
+          const found = seen ?? (await captureStream(stream.url));
           const rendition = vidyRendition(found.url, maxHeight);
           stream = {
             ...stream,

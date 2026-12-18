@@ -117,6 +117,12 @@ jobs:
         run: |
           rm -rf src-tauri/gen/android
           pnpm tauri android init --ci
+          # Keep the app clear of the status and navigation bars (see the file's header).
+          activity=$(find src-tauri/gen/android/app/src/main -name MainActivity.kt | head -n 1)
+          test -n "$activity" || { echo "MainActivity.kt not generated"; exit 1; }
+          cp src-tauri/android/MainActivity.kt "$activity"
+          # App icon (made from src-tauri/icons/app-icon.json with `pnpm tauri icon`).
+          cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
 
       - name: Build the APK (arm64, nearly every phone since 2017)
         run: pnpm tauri android build --apk --target aarch64 --ci

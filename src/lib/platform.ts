@@ -11,3 +11,8 @@ export function isTauri(): boolean {
   const w = window as unknown as { __TAURI_INTERNALS__?: unknown; isTauri?: unknown; __TAURI__?: unknown };
   return !!(w.__TAURI_INTERNALS__ || w.isTauri || w.__TAURI__);
 }
+
+/** Android app: no save dialog for downloads, no hidden capture window. */
+export function isAndroid(): boolean {
+  return isTauri() && typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+}

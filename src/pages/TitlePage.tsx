@@ -206,7 +206,7 @@ export function TitlePage() {
     busy: downloading,
     disabled: !isTauri() || !downloadTarget || alreadyOffline,
     label: !isTauri()
-      ? "Téléchargement disponible dans l'application desktop"
+      ? "Téléchargement disponible dans l'application"
       : alreadyOffline
         ? "Déjà disponible hors ligne"
         : downloadTarget
