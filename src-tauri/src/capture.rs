@@ -5,22 +5,19 @@
 //!
 //! The page never gets IPC access: `capture.js` reports by navigating to a
 //! sentinel URL, which `on_navigation` reads and blocks.
+//!
+//! Desktop only: mobile apps have a single window.
 
 use serde::Serialize;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
-use tokio::sync::oneshot;
+use tauri::{AppHandle, Url};
 
+#[cfg(desktop)]
 const SCRIPT: &str = include_str!("capture.js");
 const REPORT_HOST: &str = "capture.movyx.invalid";
 /// Pages that may be opened for capture.
 const ALLOWED_HOSTS: &[&str] = &["vidy.st", "www.vidy.st"];
-const TIMEOUT: Duration = Duration::from_secs(40);
-
-static NEXT: AtomicU64 = AtomicU64::new(1);
+#[cfg(desktop)]
+const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(40);
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct CapturedStream {
@@ -44,6 +41,7 @@ pub fn parse_report(url: &Url) -> Option<String> {
 }
 
 /// Navigations the hidden page may make: http(s) only (no `intent:`, `file:`…).
+#[cfg_attr(not(desktop), allow(dead_code))]
 fn may_navigate(url: &Url) -> bool {
     matches!(url.scheme(), "https" | "http" | "about")
 }
@@ -54,6 +52,26 @@ pub async fn capture_stream(app: AppHandle, page_url: String) -> Result<Captured
     if !is_allowed_page(&page) {
         return Err("ce lecteur ne peut pas être capturé".into());
     }
+
+    #[cfg(desktop)]
+    return capture_in_hidden_window(app, page).await;
+
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Err("la capture d'un lecteur intégré n'est disponible que sur ordinateur".into())
+    }
+}
+
+#[cfg(desktop)]
+async fn capture_in_hidden_window(app: AppHandle, page: Url) -> Result<CapturedStream, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Arc, Mutex};
+    use tauri::webview::NewWindowResponse;
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    use tokio::sync::oneshot;
+
+    static NEXT: AtomicU64 = AtomicU64::new(1);
 
     let (tx, rx) = oneshot::channel::<String>();
     let tx = Arc::new(Mutex::new(Some(tx)));
