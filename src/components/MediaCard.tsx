@@ -5,7 +5,7 @@ export const titlePath = (i: Pick<MediaItem, "source" | "kind" | "id">) => `/tit
 
 export function MediaCard({ item, meta }: { item: MediaItem; meta?: string }) {
   return (
-    <Link to={titlePath(item)} className="card">
+    <Link to={titlePath(item)} className="card" data-source={item.source} data-kind={item.kind}>
       <div className="card__poster">
         {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : <span aria-hidden="true">{KIND_LABEL[item.kind]}</span>}
       </div>
