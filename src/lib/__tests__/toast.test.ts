@@ -43,7 +43,7 @@ describe('toast', () => {
   it('shows loading toast and returns dismiss function', async () => {
     const { toast } = await import('../toast');
     const dismiss = vi.fn();
-    (message.loading as any).mockReturnValue(dismiss);
+    (message.loading as ReturnType<typeof vi.fn>).mockReturnValue(dismiss);
     
     const result = toast.loading('Loading...');
     expect(message.loading).toHaveBeenCalledWith('Loading...');
