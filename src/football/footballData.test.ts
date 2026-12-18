@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listTeams, teamMatches } from "./footballData";
+import { competitionMatches, listTeams, standings, teamMatches } from "./footballData";
 import { ApiError, type HttpFetch } from "../lib/http";
 
 const matchesBody = {
@@ -23,7 +23,7 @@ describe("football-data", () => {
   it("teamMatches maps scores and null for scheduled", async () => {
     const m = await teamMatches(524, "K", async () => new Response(JSON.stringify(matchesBody)), new Date("2026-12-15T12:00:00Z"));
     expect(m[0]).toEqual({
-      id: 1, utcDate: "2026-12-10T20:00:00Z", status: "FINISHED", competition: "Ligue 1",
+      id: 1, utcDate: "2026-12-10T20:00:00Z", status: "FINISHED", competition: "Ligue 1", matchday: null,
       home: { id: 524, name: "PSG", crest: "psg.png" }, away: { id: 516, name: "Marseille", crest: "om.png" },
       score: { home: 2, away: 1 },
     });
@@ -56,5 +56,35 @@ describe("football-data", () => {
   it("listTeams maps teams of a competition", async () => {
     const t = await listTeams("FL1", "K", async () => new Response(JSON.stringify({ teams: [{ id: 524, name: "Paris Saint-Germain FC", shortName: "PSG", crest: "c" }] })));
     expect(t).toEqual([{ id: 524, name: "PSG", crest: "c" }]);
+  });
+
+  it("competitionMatches reads a week back and three weeks ahead, with the emblem", async () => {
+    let url = "";
+    const f: HttpFetch = async (u) => {
+      url = u;
+      return new Response(JSON.stringify({ competition: { emblem: "pd.png" }, matches: [{ ...matchesBody.matches[0], matchday: 17 }] }));
+    };
+    const r = await competitionMatches("PD", "K", f, new Date("2026-12-15T12:00:00Z"));
+    const u = new URL(url);
+    expect(u.pathname).toBe("/v4/competitions/PD/matches");
+    expect([u.searchParams.get("dateFrom"), u.searchParams.get("dateTo")]).toEqual(["2026-12-08", "2027-01-05"]);
+    expect(r.emblem).toBe("pd.png");
+    expect(r.matches[0]).toMatchObject({ id: 1, matchday: 17, score: { home: 2, away: 1 } });
+  });
+
+  it("standings keeps the overall tables and names groups", async () => {
+    const row = { position: 1, team: { id: 86, name: "Real Madrid CF", shortName: "Real Madrid", crest: "rm.png" }, playedGames: 16, goalDifference: 20, points: 40 };
+    const f: HttpFetch = async () =>
+      new Response(
+        JSON.stringify({
+          standings: [
+            { type: "TOTAL", group: "GROUP_A", table: [row] },
+            { type: "HOME", group: "GROUP_A", table: [row] },
+          ],
+        }),
+      );
+    expect(await standings("CL", "K", f)).toEqual([
+      { group: "Groupe A", rows: [{ position: 1, team: { id: 86, name: "Real Madrid", crest: "rm.png" }, played: 16, goalDifference: 20, points: 40 }] },
+    ]);
   });
 });

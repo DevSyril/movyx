@@ -638,3 +638,125 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .night-cal__event-time, .night-cal__event-title { display: none; }
   .night-cal__event { justify-content: center; padding: 3px; }
 }
+
+/* ───────────── Football ───────────── */
+.fb { padding-bottom: 64px; }
+.fb__head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-bottom: 28px; }
+.fb__head h1 { margin: 0; }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: transparent;
+  color: var(--text-dim); font: inherit; font-size: .9375rem; cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.fb-chip:hover { color: var(--text); border-color: var(--text-faint); }
+.fb-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fb-chip__dot { width: 8px; height: 8px; border-radius: 999px; border: 1.5px solid currentColor; }
+.fb-chip--on { background: var(--bg-raised); border-color: var(--accent); color: var(--text); }
+.fb-chip--on .fb-chip__dot { background: var(--accent); border-color: var(--accent); }
+
+.fb-section-title { margin: 0 0 14px; font-size: 1.25rem; font-weight: 600; }
+.fb-hint { margin: 0 0 28px; color: var(--text-dim); }
+.fb-empty { margin: 12px 0; color: var(--text-dim); }
+.fb-credit { margin-top: 32px; color: var(--text-faint); font-size: .875rem; }
+
+/* followed teams */
+.fb-teams { margin-bottom: 36px; }
+.fb-teams__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.fb-team { display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--bg-raised); border-top: 3px solid var(--accent); }
+.fb-team__head { display: flex; align-items: center; gap: 12px; }
+.fb-team__name { font-size: 1.0625rem; }
+.fb-team__remove {
+  margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.fb-team__remove svg { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.fb-team__remove:hover { background: var(--bg-hover); color: var(--danger); }
+.fb-team__line { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: .9375rem; }
+.fb-team__line--last { color: var(--text-faint); }
+.fb-result { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 6px; font-size: .75rem; font-weight: 700; color: #000; }
+.fb-result--win { background: var(--ok); }
+.fb-result--draw { background: var(--text-dim); }
+.fb-result--loss { background: var(--danger); }
+
+/* competitions */
+/* Columns that fill top to bottom: a short competition leaves no hole beside a long one. */
+.fb-comps { columns: 2 520px; column-gap: 32px; }
+.fb-comp { min-width: 0; break-inside: avoid; margin-bottom: 32px; }
+.fb-comp__head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.fb-comp__emblem { width: 32px; height: 32px; object-fit: contain; flex: none; }
+img.fb-comp__emblem { background: #fff; border-radius: 8px; padding: 3px; }
+.fb-comp__title { margin: 0; font-size: 1.375rem; font-weight: 600; flex: 1; min-width: 0; }
+
+.fb-day { margin-top: 14px; }
+.fb-day__label { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; color: var(--text-dim); font-size: .9375rem; font-weight: 500; }
+.fb-day__label--today { color: var(--accent); font-weight: 600; }
+.fb-day__round { color: var(--text-faint); font-size: .8125rem; font-weight: 400; }
+.fb-day__list { list-style: none; margin: 0; padding: 0; }
+
+.fb-match {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
+  align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
+}
+.fb-match:nth-child(odd) { background: var(--bg-raised); }
+.fb-match--mine { box-shadow: inset 3px 0 0 var(--accent); }
+.fb-match__team { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500; }
+.fb-match__team--home { justify-content: flex-end; text-align: right; }
+.fb-match__team--lost { color: var(--text-faint); font-weight: 400; }
+.fb-match__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-crest { flex: none; object-fit: contain; }
+.fb-crest--none { display: inline-grid; place-items: center; border-radius: 999px; background: var(--bg-hover); color: var(--text-dim); font-size: .75rem; }
+
+/* the scoreboard column */
+.fb-board {
+  justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 76px; height: 32px; padding: 0 10px; border-radius: 6px;
+  font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.0625rem;
+}
+.fb-board--done { background: #000; color: var(--text); border: 1px solid var(--line); }
+.fb-board--live { background: var(--ok); color: #000; }
+.fb-board--time { color: var(--text-dim); font-weight: 600; font-size: .9375rem; border: 1px dashed var(--line); }
+.fb-board--off { color: var(--danger); font-size: .8125rem; font-weight: 600; border: 1px solid var(--line); }
+.fb-board__sep { opacity: .5; font-weight: 400; }
+.fb-live {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: .8125rem; font-weight: 600;
+}
+.fb-live::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: var(--ok); animation: fb-pulse 1.4s ease-in-out infinite; }
+.fb-match .fb-live { position: absolute; right: 10px; top: -8px; font-size: .6875rem; }
+@keyframes fb-pulse { 50% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .fb-live::before { animation: none; } }
+
+.fb-more {
+  margin-top: 12px; padding: 0; border: 0; background: none; color: var(--accent);
+  font: inherit; font-size: .9375rem; cursor: pointer;
+}
+.fb-more:hover { text-decoration: underline; }
+
+/* standings */
+.fb-table-wrap { margin-top: 10px; overflow-x: auto; }
+.fb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fb-table th { padding: 6px 8px; color: var(--text-faint); font-size: .8125rem; font-weight: 500; text-align: left; }
+.fb-table th abbr { text-decoration: none; cursor: help; }
+.fb-table td { padding: 6px 8px; border-top: 1px solid var(--bg-hover); }
+.fb-table__pos { width: 32px; color: var(--text-dim); text-align: right !important; }
+.fb-table__num { width: 52px; text-align: right !important; color: var(--text-dim); }
+.fb-table__pts { color: var(--text); font-weight: 700; }
+.fb-table__team { display: inline-flex; align-items: center; gap: 10px; }
+.fb-table__act { width: 40px; text-align: center; }
+.fb-table__row--mine td { background: rgba(124, 108, 255, .12); }
+.fb-table__row--mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.fb-star {
+  width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px;
+  background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.fb-star svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.fb-star:hover { color: var(--text); background: var(--bg-hover); }
+.fb-star--on { color: #ffc940; }
+.fb-star--on svg { fill: currentColor; }
+.fb-star:focus-visible { outline: 2px solid var(--accent); }
+
+@media (max-width: 560px) {
+  .fb-match { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 8px; padding: 8px 6px; font-size: .9375rem; }
+  .fb-board { min-width: 58px; padding: 0 6px; }
+}
