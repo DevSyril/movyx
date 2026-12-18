@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Collapse, Switch, Input, Form, Typography, Divider, Alert, Button, Space } from "antd";
 import { useSettings, type PluginConfig } from "../lib/settings";
 import { getAllPlugins } from "../plugins/registry";
+import { loadPluginCredentials, savePluginCredentials } from "../plugins/credentials";
 
 const { Text } = Typography;
 
@@ -34,12 +35,39 @@ interface CollapseItem {
 export function PluginSettings() {
   const { settings, save } = useSettings();
   const plugins = getAllPlugins();
-  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig>>(
-    settings?.plugins ?? {},
-  );
+  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig>>({});
   const [customHeaders, setCustomHeaders] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [headerErrors, setHeaderErrors] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!settings) return;
+    const initialConfigs: Record<string, PluginConfig> = { ...settings.plugins };
+    const initialHeaders: Record<string, string> = {};
+    
+    for (const [pluginId, config] of Object.entries(settings.plugins)) {
+      initialHeaders[pluginId] = config.customHeaders 
+        ? JSON.stringify(config.customHeaders, null, 2) 
+        : "{}";
+    }
+    
+    setPluginConfigs(initialConfigs);
+    setCustomHeaders(initialHeaders);
+
+    const loadCredentials = async () => {
+      for (const pluginId of Object.keys(settings.plugins)) {
+        const credentials = await loadPluginCredentials(pluginId);
+        if (Object.keys(credentials).length > 0) {
+          setPluginConfigs((prev) => ({
+            ...prev,
+            [pluginId]: { ...prev[pluginId], credentials },
+          }));
+        }
+      }
+    };
+    loadCredentials();
+  }, [settings]);
 
   const handleEnabledChange = (pluginId: string, enabled: boolean) => {
     setPluginConfigs((prev) => ({
@@ -62,12 +90,13 @@ export function PluginSettings() {
     setCustomHeaders((prev) => ({ ...prev, [pluginId]: value }));
     try {
       const parsed = value ? JSON.parse(value) : {};
+      setHeaderErrors((prev) => ({ ...prev, [pluginId]: false }));
       setPluginConfigs((prev) => ({
         ...prev,
         [pluginId]: { ...prev[pluginId], customHeaders: parsed },
       }));
     } catch {
-      // Invalid JSON, keep previous valid value
+      setHeaderErrors((prev) => ({ ...prev, [pluginId]: true }));
     }
   };
 
@@ -75,7 +104,17 @@ export function PluginSettings() {
     if (!settings) return;
     setSaving(true);
     try {
-      await save({ ...settings, plugins: pluginConfigs });
+      for (const [pluginId, config] of Object.entries(pluginConfigs)) {
+        if (config.credentials && Object.keys(config.credentials).length > 0) {
+          await savePluginCredentials(pluginId, config.credentials);
+        }
+      }
+      const configsToSave: Record<string, PluginConfig> = {};
+      for (const [pluginId, config] of Object.entries(pluginConfigs)) {
+        const { credentials, ...rest } = config;
+        configsToSave[pluginId] = rest;
+      }
+      await save({ ...settings, plugins: configsToSave });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } finally {
@@ -124,7 +163,11 @@ export function PluginSettings() {
             )}
 
             <Divider orientation="left">En-têtes HTTP personnalisés (JSON)</Divider>
-            <Form.Item style={{ marginBottom: 0 }}>
+            <Form.Item
+              style={{ marginBottom: 0 }}
+              validateStatus={headerErrors[plugin.id] ? "error" : undefined}
+              help={headerErrors[plugin.id] ? "JSON invalide" : undefined}
+            >
               <Input.TextArea
                 value={customHeaders[plugin.id] ?? initialCustomHeaders}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleCustomHeadersChange(plugin.id, e.target.value)}

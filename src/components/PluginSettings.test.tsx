@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PluginSettings } from "./PluginSettings";
 import { renderAt } from "../test/render";
+import type { Settings, PluginConfig } from "../lib/settings";
 
 const mockSettings = {
   tmdbKey: "",
@@ -45,8 +46,8 @@ vi.mock("../lib/settings", () => {
       region: "FR",
       plugins: {},
     },
-    Settings: {} as any,
-    PluginConfig: {} as any,
+    Settings: {} as Settings,
+    PluginConfig: {} as PluginConfig,
   };
 });
 
@@ -56,6 +57,14 @@ vi.mock("../plugins/registry", () => {
     registerPlugin: vi.fn(),
     getPlugin: vi.fn(),
     getPluginsForKind: vi.fn(),
+  };
+});
+
+vi.mock("../plugins/credentials", () => {
+  return {
+    loadPluginCredentials: vi.fn().mockResolvedValue({}),
+    savePluginCredentials: vi.fn().mockResolvedValue(undefined),
+    deletePluginCredentials: vi.fn().mockResolvedValue(undefined),
   };
 });
 
