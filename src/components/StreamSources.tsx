@@ -5,6 +5,7 @@ import type { MediaKind } from "../media/types";
 import type Hls from "hls.js";
 import { Icon } from "./Icon";
 import { downloadMedia } from "../api/download";
+import { openExternal } from "./ExternalLink";
 
 const { Text } = Typography;
 
@@ -14,6 +15,18 @@ const SOURCE_LABELS: Record<string, string> = {
   frenchStream: "french-stream.net",
 };
 
+const DETAIL_PATHS: Record<string, (id: string, kind: MediaKind) => string> = {
+  movySx: (id, kind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
+  animeSama: (id, _kind) => `/anime/${id}`,
+  frenchStream: (id, kind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
+};
+
+interface PluginInfo {
+  id: string;
+  name: string;
+  baseUrl: string;
+}
+
 interface StreamSourcesProps {
   streams: StreamSource[] | Record<string, StreamSource[]> | undefined;
   mediaId: string;
@@ -22,6 +35,7 @@ interface StreamSourcesProps {
   source?: string;
   isLoading?: boolean;
   error?: Error | null;
+  plugins?: PluginInfo[];
 }
 
 export function StreamSources({
@@ -32,6 +46,7 @@ export function StreamSources({
   source,
   isLoading = false,
   error = null,
+  plugins,
 }: StreamSourcesProps) {
   const [activeSource, setActiveSource] = useState<string>("");
   const [playingStream, setPlayingStream] = useState<{ stream: StreamSource; sourceName: string } | null>(null);
@@ -115,19 +130,34 @@ export function StreamSources({
     </Space>
   );
 
-  const tabsItems = useMemo(() => sourceKeys.map((key) => ({
-    key,
-    label: SOURCE_LABELS[key] || key,
-    children: streamsBySource[key].length === 0 ? (
-      <Text type="secondary" style={{ padding: 16, display: "block" }}>
-        Aucun flux disponible pour cette source
-      </Text>
-    ) : (
-      <Space direction="vertical" style={{ width: "100%", marginTop: 16 }}>
-        {streamsBySource[key].map((stream) => renderStreamItem(stream, key))}
-      </Space>
-    ),
-  })), [sourceKeys, streamsBySource]);
+  const tabsItems = useMemo(() => sourceKeys.map((key) => {
+    const plugin = plugins?.find((p) => p.id === key);
+    const hasStreams = streamsBySource[key].length > 0;
+    
+    return {
+      key,
+      label: SOURCE_LABELS[key] || key,
+      children: hasStreams ? (
+        <Space direction="vertical" style={{ width: "100%", marginTop: 16 }}>
+          {streamsBySource[key].map((stream) => renderStreamItem(stream, key))}
+        </Space>
+      ) : (
+        <Space direction="vertical" style={{ width: "100%", marginTop: 16, alignItems: "flex-start" }}>
+          <Text type="secondary" style={{ padding: 16, display: "block" }}>
+            Aucun flux disponible pour cette source
+          </Text>
+          {plugin && DETAIL_PATHS[key] && (
+            <Button
+              onClick={() => openExternal(`${plugin.baseUrl}${DETAIL_PATHS[key](mediaId, mediaKind)}`)}
+              icon={<Icon name="external" />}
+            >
+              Ouvrir dans le navigateur
+            </Button>
+          )}
+        </Space>
+      ),
+    };
+  }), [sourceKeys, streamsBySource, plugins, mediaId, mediaKind]);
 
   if (isLoading) {
     return (

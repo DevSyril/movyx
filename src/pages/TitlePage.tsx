@@ -193,6 +193,7 @@ export function TitlePage() {
                 source={undefined}
                 isLoading={streamsLoading}
                 error={streamsError as Error | null}
+                plugins={plugins.map((p) => ({ id: p.id, name: p.name, baseUrl: p.baseUrl }))}
               />
             ),
           },
