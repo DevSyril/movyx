@@ -1,8 +1,6 @@
-import React from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { message } from "antd";
 import { useSettings } from "../lib/settings";
 import { trendingTmdb, upcomingTmdb } from "../media/tmdb";
 import { trendingAnilist } from "../media/anilist";
@@ -100,16 +98,6 @@ export function HomePage() {
   ]
     .sort((a, b) => a.utcDate.localeCompare(b.utcDate))
     .slice(0, 5);
-  const noKeys = settings && !settings.tmdbKey && !settings.rawgKey && !settings.footballKey;
-
-  // Show welcome message once when no keys configured
-  // Using a ref to track if already shown
-  const shownRef = React.useRef(false);
-  if (noKeys && !shownRef.current) {
-    shownRef.current = true;
-    message.info("Bienvenue ! Ajoute tes clés gratuites dans le fichier .env pour les films, séries, jeux et le foot.", 8);
-  }
-
   const featured = [...(trending.data ?? []), ...(anime.data ?? [])].find((i) => i.backdrop);
   const watchingItems = watching.data ?? [];
 
