@@ -102,9 +102,10 @@ export function TitleStage(props: TitleStageProps) {
           onClick={() => setPanelOpen((o) => !o)}
         >
           <Icon name={panelOpen ? "chevron-left" : "chevron-right"} size={18} />
+          {/* Phone only: the panel sits under the video and folds down behind this bar. */}
+          <span className="stage-panel__toggle-label">{episodes ? "Épisodes et source" : "Source et téléchargement"}</span>
         </button>
-        {/* On a phone the panel sits under the video and cannot be collapsed. */}
-        <div className="stage-panel__body" inert={!panelOpen && !isNarrow()}>
+        <div className="stage-panel__body" inert={!panelOpen}>
           <button type="button" className="stage-panel__back" onClick={onClose}>
             <Icon name="close" size={16} /> Infos
           </button>
@@ -142,8 +143,6 @@ export function TitleStage(props: TitleStageProps) {
     </section>
   );
 }
-
-const isNarrow = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 860px)").matches === true;
 
 const TYPE_LABEL: Record<StreamSource["type"], string> = { iframe: "intégré", hls: "HLS", mp4: "MP4", dash: "DASH" };
 

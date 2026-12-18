@@ -125,24 +125,20 @@ describe("DownloadsPage", () => {
     });
   });
 
-  it("renders download table with columns", async () => {
+  it("shows each download as a card with its source, type and quality", async () => {
     vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
     renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
-    await waitFor(() => {
-      expect(screen.getByText(/titre/i)).toBeInTheDocument();
-      expect(screen.getByText(/qualité/i)).toBeInTheDocument();
-      expect(screen.getByText(/progression/i)).toBeInTheDocument();
-      expect(screen.getByText(/statut/i)).toBeInTheDocument();
-      expect(screen.getByText(/actions/i)).toBeInTheDocument();
-    });
+    const card = (await screen.findByText("Test Movie")).closest(".dl-item");
+    expect(card).toHaveTextContent("movy.sx · Film · 1080p");
+    expect(card).toHaveTextContent(/téléchargement/i);
   });
 
-  it("renders progress bars for each download", async () => {
+  it("shows a progress bar for each unfinished download, the size for a finished one", async () => {
     vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
     renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
     await waitFor(() => {
-      const progressBars = screen.getAllByRole("progressbar");
-      expect(progressBars.length).toBe(mockDownloads.length);
+      const unfinished = mockDownloads.filter((d) => d.status !== "completed").length;
+      expect(screen.getAllByRole("progressbar")).toHaveLength(unfinished);
     });
   });
 

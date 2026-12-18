@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isAndroid } from "../lib/platform";
-import { Table, Tag, Button, Space, Progress, Empty, Typography, message, Popconfirm } from "antd";
+import { Tag, Button, Progress, Empty, Typography, message, Popconfirm } from "antd";
+import { KIND_LABEL, type MediaKind } from "../media/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { deleteOfflineDetails, listOfflineDetails } from "../offline/details";
@@ -93,152 +94,92 @@ export function DownloadsPage() {
     };
   }, [queryClient]);
 
-  const columns = [
-    {
-      title: "Titre",
-      dataIndex: "title",
-      key: "title",
-      width: 300,
-      render: (_value: unknown, record: Download) => {
-        const sheet = sheets?.get(`${record.kind}:${record.mediaId}`);
-        const episode = record.season != null && record.episode != null ? `?s=${record.season}&e=${record.episode}` : "";
-        return (
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            {sheet?.poster && <img src={sheet.poster} alt="" width={40} height={60} style={{ objectFit: "cover", borderRadius: 4, flex: "none" }} />}
-            <div>
-              <div style={{ fontWeight: 500 }}>
-                {sheet ? <Link to={`/title/${sheet.source}/${sheet.kind}/${sheet.id}${episode}`}>{record.title}</Link> : record.title}
-              </div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {record.source} • {record.kind} • {record.quality}
-              </Typography.Text>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: "Qualité",
-      dataIndex: "quality",
-      key: "quality",
-      width: 100,
-    },
-    {
-      title: "Progression",
-      dataIndex: "progress",
-      key: "progress",
-      width: 250,
-      render: (_value: unknown, record: Download) => {
-        const percent = record.totalBytes ? (record.downloadedBytes / record.totalBytes) * 100 : 0;
-        const status = record.status;
-        return (
-          <div style={{ minWidth: 200 }}>
-            <Progress
-              percent={percent}
-              status={status === "completed" ? "success" : status === "failed" ? "exception" : status === "cancelled" ? "exception" : "active"}
-              strokeWidth={8}
-              showInfo={false}
-              size="small"
-            />
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: 11 }}>
-              <span>
-                {record.totalBytes ? `${formatBytes(record.downloadedBytes)} / ${formatBytes(record.totalBytes)}` : formatBytes(record.downloadedBytes)}
-              </span>
-              <span>{formatSpeed(record.speed_bytes_per_sec)}</span>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: "Statut",
-      dataIndex: "status",
-      key: "status",
-      width: 120,
-      render: (_value: unknown, record: Download) => (
-        <Tag color={STATUS_COLORS[record.status]}>{STATUS_LABELS[record.status]}</Tag>
-      ),
-    },
-    {
-      title: "Actions",
-      key: "actions",
-      width: 250,
-      render: (_value: unknown, record: Download) => {
-        const isActive = record.status === "downloading" || record.status === "pending";
-        const isPaused = record.status === "paused";
-        const isFinished = record.status === "completed" || record.status === "failed" || record.status === "cancelled";
+  const renderItem = (record: Download) => {
+    const sheet = sheets?.get(`${record.kind}:${record.mediaId}`);
+    const episode = record.season != null && record.episode != null ? `?s=${record.season}&e=${record.episode}` : "";
+    const percent = record.totalBytes ? (record.downloadedBytes / record.totalBytes) * 100 : 0;
+    const status = record.status;
+    const isActive = status === "downloading" || status === "pending";
+    const isPaused = status === "paused";
+    const isFinished = status === "completed" || status === "failed" || status === "cancelled";
+    const kindLabel = KIND_LABEL[record.kind as MediaKind] ?? record.kind;
 
-        return (
-          <Space size="small" wrap>
+    return (
+      <li key={record.id} className="dl-item">
+        <div className="dl-item__poster">
+          {sheet?.poster ? <img src={sheet.poster} alt="" loading="lazy" /> : <Icon name="download" size={20} />}
+        </div>
+        <div className="dl-item__body">
+          <div className="dl-item__head">
+            <span className="dl-item__title">
+              {sheet ? <Link to={`/title/${sheet.source}/${sheet.kind}/${sheet.id}${episode}`}>{record.title}</Link> : record.title}
+            </span>
+            <Tag color={STATUS_COLORS[status]}>{STATUS_LABELS[status]}</Tag>
+          </div>
+          <span className="dl-item__meta">{[record.source, kindLabel, record.quality].filter(Boolean).join(" · ")}</span>
+          {status !== "completed" && (
+            <div className="dl-item__progress">
+              <Progress
+                percent={percent}
+                status={status === "failed" || status === "cancelled" ? "exception" : "active"}
+                strokeWidth={6}
+                showInfo={false}
+                size="small"
+              />
+              <div className="dl-item__bytes">
+                <span>
+                  {record.totalBytes ? `${formatBytes(record.downloadedBytes)} / ${formatBytes(record.totalBytes)}` : formatBytes(record.downloadedBytes)}
+                </span>
+                <span>{formatSpeed(record.speed_bytes_per_sec)}</span>
+              </div>
+            </div>
+          )}
+          {status === "completed" && (
+            <span className="dl-item__bytes">{formatBytes(record.totalBytes ?? record.downloadedBytes)}</span>
+          )}
+          {status === "failed" && record.error && <p className="dl-item__error">{record.error}</p>}
+          <div className="dl-item__actions">
             {isActive && (
-              <Button
-                type="text"
-                icon={<Icon name="pause" />}
-                onClick={() => handlePause(record.id)}
-                disabled={isLoading}
-              >
+              <Button size="small" icon={<Icon name="pause" size={16} />} onClick={() => handlePause(record.id)} disabled={isLoading}>
                 Pause
               </Button>
             )}
             {isPaused && (
-              <Button
-                type="primary"
-                icon={<Icon name="play" />}
-                onClick={() => handleResume(record.id)}
-                disabled={isLoading}
-              >
+              <Button size="small" type="primary" icon={<Icon name="play" size={16} />} onClick={() => handleResume(record.id)} disabled={isLoading}>
                 Reprendre
               </Button>
             )}
             {!isFinished && (
-              <Button
-                type="text"
-                danger
-                icon={<Icon name="close" />}
-                onClick={() => handleCancel(record.id)}
-                disabled={isLoading}
-              >
+              <Button size="small" type="text" danger icon={<Icon name="close" size={16} />} onClick={() => handleCancel(record.id)} disabled={isLoading}>
                 Annuler
               </Button>
             )}
-            {record.status === "completed" && (
-              <Button type="primary" icon={<Icon name="play" />} onClick={() => setPlaying(record)}>
+            {status === "completed" && (
+              <Button size="small" type="primary" icon={<Icon name="play" size={16} />} onClick={() => setPlaying(record)}>
                 Lire
               </Button>
             )}
             {/* Android keeps downloads in the app's private folder: no file manager can open it. */}
-            {record.status === "completed" && !isAndroid() && (
-              <Button
-                type="text"
-                icon={<Icon name="folder" />}
-                onClick={() => handleOpenFolder(record.id)}
-                disabled={isLoading}
-              >
+            {status === "completed" && !isAndroid() && (
+              <Button size="small" type="text" icon={<Icon name="folder" size={16} />} onClick={() => handleOpenFolder(record.id)} disabled={isLoading}>
                 Ouvrir dossier
               </Button>
             )}
             <Popconfirm
               title="Supprimer ce téléchargement ?"
-              description={record.status === "completed" ? "La vidéo sera effacée du disque." : "Les fichiers déjà reçus seront effacés."}
+              description={status === "completed" ? "La vidéo sera effacée du disque." : "Les fichiers déjà reçus seront effacés."}
               okText="Supprimer"
               cancelText="Garder"
               okButtonProps={{ danger: true }}
               onConfirm={() => handleDelete(record)}
             >
-              <Button type="text" danger icon={<Icon name="trash" />} aria-label={`Supprimer ${record.title}`}>
-                Supprimer
-              </Button>
+              <Button size="small" type="text" danger icon={<Icon name="trash" size={16} />} aria-label={`Supprimer ${record.title}`} title="Supprimer" />
             </Popconfirm>
-            {record.status === "failed" && record.error && (
-              <Typography.Text type="secondary" style={{ fontSize: 11 }} title={record.error}>
-                {record.error.slice(0, 30)}...
-              </Typography.Text>
-            )}
-          </Space>
-        );
-      },
-    },
-  ];
+          </div>
+        </div>
+      </li>
+    );
+  };
 
   const handlePause = async (id: number) => {
     try {
@@ -310,14 +251,7 @@ export function DownloadsPage() {
           imageStyle={{ height: 60 }}
         />
       ) : (
-        <Table
-          dataSource={downloads}
-          columns={columns}
-          rowKey="id"
-          pagination={false}
-          bordered
-          size="middle"
-        />
+        <ul className="dl-list">{downloads.map(renderItem)}</ul>
       )}
 
       {playing && (
