@@ -14,6 +14,7 @@ import { searchAll } from "../media/search";
 import { useSettings } from "../lib/settings";
 import type { MediaItem } from "../media/types";
 import { Icon } from "../components/Icon";
+import { Loader } from "../components/Loader";
 
 const { Text } = Typography;
 const DATETIME_PICKER = "datetime" as const;
@@ -92,7 +93,7 @@ function ChosenItem({ night, onChange, onRefresh }: { night: { chosenItem: strin
   return (
     <Card style={{ borderColor: "var(--accent)", marginBottom: 16 }}>
       <Space>
-        <Tag color="gold">Film choisi</Tag>
+        <Tag>Film choisi</Tag>
         <Text strong>{night.title}</Text>
         <Button type="text" onClick={async () => { await onChange(null); await onRefresh(); }}>Changer</Button>
       </Space>
@@ -214,7 +215,7 @@ export function NightDetailPage() {
     await qc.invalidateQueries({ queryKey: ["nights"] });
   };
 
-  if (!data) return <div style={{ padding: 24 }}><Text type="secondary">Chargement…</Text></div>;
+  if (!data) return <Loader label="Chargement de la soirée…" />;
   const { night, guests, candidates, votes } = data;
   if (!night) return <div style={{ padding: 24 }}><Text type="secondary">Soirée introuvable.</Text></div>;
 
@@ -260,7 +261,7 @@ export function NightDetailPage() {
   };
 
   return (
-    <div style={{ maxWidth: 860, margin: "0 auto" }}>
+    <div className="page page--narrow">
       {editing ? (
         <Card title="Modifier la soirée" style={{ marginBottom: 16 }}>
           <EditForm

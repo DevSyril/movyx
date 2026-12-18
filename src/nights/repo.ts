@@ -13,6 +13,34 @@ export async function listNights(): Promise<Night[]> {
   return (await db.select<NightRow[]>("SELECT * FROM movie_nights ORDER BY starts_at ASC")).map(fromRow);
 }
 
+/** A night with what the overview shows: head counts and the film picked, if any. */
+export interface NightSummary extends Night {
+  guests: number;
+  candidates: number;
+  chosenTitle: string | null;
+  chosenPoster: string | null;
+}
+
+export async function listNightSummaries(): Promise<NightSummary[]> {
+  const db = await getDb();
+  const rows = await db.select<(NightRow & { guests: number; candidates: number; chosen_title: string | null; chosen_poster: string | null })[]>(
+    `SELECT n.*,
+       (SELECT COUNT(*) FROM night_guests g WHERE g.night_id = n.id) AS guests,
+       (SELECT COUNT(*) FROM night_candidates c WHERE c.night_id = n.id) AS candidates,
+       pick.title AS chosen_title, pick.poster AS chosen_poster
+     FROM movie_nights n
+     LEFT JOIN night_candidates pick ON pick.night_id = n.id AND pick.ref = n.chosen_item
+     ORDER BY n.starts_at ASC`,
+  );
+  return rows.map((r) => ({
+    ...fromRow(r),
+    guests: Number(r.guests),
+    candidates: Number(r.candidates),
+    chosenTitle: r.chosen_title,
+    chosenPoster: r.chosen_poster,
+  }));
+}
+
 export async function getNight(id: number): Promise<Night | null> {
   const db = await getDb();
   const rows = await db.select<NightRow[]>("SELECT * FROM movie_nights WHERE id = $1", [id]);

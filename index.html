@@ -1,13 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri + React + Typescript</title>
+    <meta name="theme-color" content="#000000" />
+    <title>Movyx</title>
   </head>
 
   <body>
+    <!-- Shown before the JS bundle loads; removed by src/splash.ts once the app has rendered. -->
+    <div id="splash" aria-hidden="true">
+      <svg class="splash__mark" viewBox="0 0 14 16">
+        <path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5z" fill="currentColor" />
+      </svg>
+      <span class="splash__word">movyx</span>
+    </div>
+    <style>
+      html, body { background: #000; }
+      #splash {
+        position: fixed; inset: 0; z-index: 9999;
+        display: grid; place-content: center; justify-items: center; gap: 18px;
+        background: #000; transition: opacity .4s ease;
+      }
+      #splash.is-done { opacity: 0; pointer-events: none; }
+      .splash__mark {
+        width: 56px; height: 64px; color: #7c6cff; /* --accent */
+        animation: splash-pop .9s cubic-bezier(.34, 1.56, .64, 1) both, splash-beat 1.2s ease-in-out .9s infinite;
+      }
+      .splash__word {
+        font: 700 1.8rem/1 "Outfit Variable", system-ui, sans-serif; letter-spacing: -.045em; color: #fff;
+        clip-path: inset(0 100% 0 0); animation: splash-reveal .6s ease-out .5s forwards;
+      }
+      @keyframes splash-pop { 0% { transform: scale(0) rotate(-90deg); } 100% { transform: scale(1) rotate(0); } }
+      @keyframes splash-beat { 50% { transform: scale(1.12); filter: drop-shadow(0 0 18px currentColor); } }
+      @keyframes splash-reveal { to { clip-path: inset(0 0 0 0); } }
+      @media (prefers-reduced-motion: reduce) {
+        .splash__mark, .splash__word { animation: none; clip-path: none; }
+      }
+    </style>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

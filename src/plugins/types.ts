@@ -11,7 +11,7 @@ export interface SearchOpts {
 export interface StreamSource {
   url: string;
   quality: string;
-  type: 'hls' | 'mp4' | 'dash';
+  type: 'hls' | 'mp4' | 'dash' | 'iframe';
   headers?: Record<string, string>;
   referrer?: string;
   subtitles?: SubtitleTrack[];
@@ -30,6 +30,7 @@ export interface ScraperPlugin {
   name: string;
   baseUrl: string;
   supports: MediaKind[];
+  tauriOnly?: boolean;
   search: (q: string, opts: SearchOpts) => Promise<MediaItem[]>;
   details: (id: string) => Promise<MediaDetails>;
   streams: (id: string) => Promise<StreamSource[]>;

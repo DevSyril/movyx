@@ -1,9 +1,40 @@
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { Source } from "../media/types";
+import { isTauri } from "./platform";
 
 export type HttpFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export const defaultFetch: HttpFetch = (url, init) => tauriFetch(url, init);
+
+function hasWindowFetch(): boolean {
+  return typeof window !== "undefined" && typeof window.fetch === "function";
+}
+
+function hasGlobalFetch(): boolean {
+  return typeof globalThis !== "undefined" && typeof globalThis.fetch === "function";
+}
+
+async function getTauriFetch(): Promise<HttpFetch> {
+  if (isTauri()) {
+    const { fetch } = await import("@tauri-apps/plugin-http");
+    return fetch;
+  }
+  if (hasWindowFetch()) {
+    return window.fetch.bind(window);
+  }
+  if (hasGlobalFetch()) {
+    return globalThis.fetch.bind(globalThis);
+  }
+  // Fallback for test environments without fetch
+  return async () => {
+    throw new Error("No fetch implementation available");
+  };
+}
+
+let cachedFetch: HttpFetch | null = null;
+export async function getDefaultFetch(): Promise<HttpFetch> {
+  if (cachedFetch) return cachedFetch;
+  cachedFetch = await getTauriFetch();
+  return cachedFetch;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -29,7 +60,7 @@ export async function getJson<T>(
   url: string,
   opts: { source: Source; fetch?: HttpFetch; init?: RequestInit },
 ): Promise<T> {
-  const doFetch = opts.fetch ?? defaultFetch;
+  const doFetch = opts.fetch ?? await getDefaultFetch();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let res: Response;

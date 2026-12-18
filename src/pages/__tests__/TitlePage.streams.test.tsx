@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt } from "../../test/render";
 import type { StreamSource } from "../../plugins/types";
@@ -25,6 +25,9 @@ vi.mock("../../media/tmdb", () => ({
 vi.mock("../../media/anilist", () => ({ detailsAnilist: vi.fn() }));
 vi.mock("../../media/rawg", () => ({ detailsRawg: vi.fn() }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => <button data-testid="watchlist-btn">Ajouter</button> }));
+vi.mock("../../components/VideoPlayer", () => ({
+  VideoPlayer: ({ source }: { source: { url: string } }) => <video data-testid="video" src={source.url} />,
+}));
 vi.mock("../../components/Icon", () => ({ Icon: () => <span data-testid="icon" /> }));
 vi.mock("../../components/ExternalLink", () => ({ ExternalLink: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>, openExternal: vi.fn() }));
 
@@ -71,144 +74,171 @@ vi.mock("../../plugins/registry", () => ({
   ],
 }));
 
-describe("TitlePage - Streams tab", () => {
+
+const tmdbDune = () => ({
+  detailsTmdb: async () => ({
+    source: "tmdb", kind: "movie", id: "1", title: "Dune", year: 2021, poster: "https://example.com/poster.jpg",
+    genres: ["Science-Fiction"], overview: "A mythic journey.", providers: [], externalLinks: [], totalUnits: null, ongoing: false,
+  }),
+});
+const keyedSettings = () => ({
+  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+});
+
+describe("TitlePage - stage and sources", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("shows Sources tab", async function() {
+  it("has no 'Où regarder' / 'Sources' tabs", async function() {
     const { TitlePage } = await import("../TitlePage");
     renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
     await screen.findByRole("heading", { name: /dune/i });
-    expect(screen.getByRole("tab", { name: /sources/i })).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 
-  it("loads and displays streams from plugins", async function() {
+  it("lists every plugin's streams in the panel's source select and plays the chosen one", async function() {
     const user = userEvent.setup();
     const { TitlePage } = await import("../TitlePage");
     renderAt(<TitlePage />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
     await screen.findByRole("heading", { name: /dune/i });
 
-    // Click on Sources tab
-    const sourcesTab = screen.getByRole("tab", { name: /sources/i });
-    await user.click(sourcesTab);
+    await user.click(await screen.findByRole("button", { name: /regarder/i }));
+    // no iframe stream: the first stream plays as direct video
+    await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://movy.sx/video.m3u8"));
 
-    // Should show tabs for each source
-    expect(await screen.findByRole("tab", { name: /movy\.sx/i })).toBeInTheDocument();
-    expect(await screen.findByRole("tab", { name: /anime-sama/i })).toBeInTheDocument();
-    expect(await screen.findByRole("tab", { name: /french-stream/i })).toBeInTheDocument();
-
-    // Should show play/download buttons for movySx streams
-    expect(await screen.findByRole("button", { name: /lire 1080p/i })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /télécharger 720p/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: /source/i }));
+    expect(await screen.findByTitle("720p (MP4)")).toBeInTheDocument();
+    expect(screen.getByTitle("720p (HLS)")).toBeInTheDocument();
+    await user.click(screen.getByTitle("480p (MP4)"));
+    await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://french-stream.net/video.mp4"));
   });
 
-  it("shows loading state while fetching streams", async function() {
+  it("shows a searching state in the player until streams arrive", async function() {
     let resolveStreams: (value: StreamSource[]) => void;
     const streamsPromise = new Promise<StreamSource[]>((resolve) => {
       resolveStreams = resolve;
     });
-
     vi.resetModules();
     vi.doMock("../../plugins/registry", () => ({
       getPluginsForKind: () => [
-        {
-          id: "movySx",
-          name: "movy.sx",
-          baseUrl: "https://movy.sx",
-          supports: ["movie", "tv"],
-          search: vi.fn(),
-          details: vi.fn(),
-          streams: async () => streamsPromise,
-        },
+        { id: "movySx", name: "movy.sx", baseUrl: "https://movy.sx", supports: ["movie"], search: vi.fn(), details: vi.fn(), streams: async () => streamsPromise },
       ],
     }));
-    vi.doMock("../../media/tmdb", () => ({
-      detailsTmdb: async () => ({
-        source: "tmdb",
-        kind: "movie",
-        id: "1",
-        title: "Dune",
-        year: 2021,
-        poster: "https://example.com/poster.jpg",
-        genres: ["Science-Fiction"],
-        overview: "A mythic journey.",
-        providers: [],
-        providersLink: undefined,
-        externalLinks: [],
-        trailerUrl: undefined,
-        totalUnits: null,
-        ongoing: false,
-      }),
-    }));
-    vi.doMock("../../lib/settings", () => ({
-      useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
-    }));
+    vi.doMock("../../media/tmdb", tmdbDune);
+    vi.doMock("../../lib/settings", keyedSettings);
 
     const { TitlePage: TitlePageSlow } = await import("../TitlePage");
     renderAt(<TitlePageSlow />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
     await screen.findByRole("heading", { name: /dune/i });
 
     const user = userEvent.setup();
-    const sourcesTab = screen.getByRole("tab", { name: /sources/i });
-    await user.click(sourcesTab);
+    await user.click(screen.getByRole("button", { name: /regarder/i }));
+    expect((await screen.findAllByText(/recherche des sources/i)).length).toBeGreaterThan(0);
 
-    // Should show loading indicator before streams resolve
-    expect(await screen.findByText(/chargement des sources/i)).toBeInTheDocument();
-
-    // Resolve streams
-    resolveStreams!([{ url: "https://movy.sx/video.m3u8", quality: "1080p", type: "hls" }]);
-    await screen.findByRole("button", { name: /lire 1080p/i });
+    resolveStreams!([{ url: "https://movy.sx/video.mp4", quality: "1080p", type: "mp4" }]);
+    await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://movy.sx/video.mp4"));
   });
 
-  it("shows 'no streams found' when all plugins return empty", async function() {
+  it("disables Play when no plugin returns a stream", async function() {
     vi.resetModules();
     vi.doMock("../../plugins/registry", () => ({
       getPluginsForKind: () => [
         {
-          id: "movySx",
-          name: "movy.sx",
-          baseUrl: "https://movy.sx",
-          supports: ["movie", "tv"],
-          search: vi.fn(),
-          details: vi.fn(),
+          id: "movySx", name: "movy.sx", baseUrl: "https://movy.sx", supports: ["movie"], search: vi.fn(), details: vi.fn(),
           streams: async () => {
             throw new Error("Network error");
           },
         },
       ],
     }));
+    vi.doMock("../../media/tmdb", tmdbDune);
+    vi.doMock("../../lib/settings", keyedSettings);
+
+    const { TitlePage: TitlePageError } = await import("../TitlePage");
+    renderAt(<TitlePageError />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
+    expect(await screen.findByRole("button", { name: /aucune source/i })).toBeDisabled();
+  });
+
+  it("shows the cover first, then the embedded player once Play is clicked", async function() {
+    vi.resetModules();
+    vi.doMock("../../plugins/registry", () => ({
+      getPluginsForKind: () => [
+        {
+          id: "vidy",
+          name: "vidy.st",
+          baseUrl: "https://vidy.st",
+          supports: ["movie", "tv"],
+          search: vi.fn(),
+          details: vi.fn(),
+          streams: async () => [
+            { url: "https://vidy.st/movie/1", quality: "auto", type: "iframe" as const },
+            { url: "https://vidy.st/movie/1?alt", quality: "alt", type: "iframe" as const },
+          ],
+        },
+      ],
+    }));
+    vi.doMock("../../lib/settings", () => ({
+      useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+    }));
+
+    const { TitlePage: TitlePageEmbed } = await import("../TitlePage");
+    renderAt(<TitlePageEmbed />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
+
+    await screen.findByRole("heading", { name: /dune/i });
+    expect(screen.queryByTitle(/dune — vidy\.st/i)).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /regarder/i }));
+    const frame = await screen.findByTitle(/dune — vidy\.st/i);
+    expect(frame.tagName).toBe("IFRAME");
+    expect(frame).toHaveAttribute("src", "https://vidy.st/movie/1");
+    // the cover info is gone while playing
+    expect(screen.queryByRole("heading", { name: /dune/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /rabattre le panneau/i }));
+    expect(screen.getByRole("button", { name: /ouvrir le panneau/i })).toHaveAttribute("aria-expanded", "false");
+    await user.click(screen.getByRole("button", { name: /ouvrir le panneau/i }));
+
+    await user.click(screen.getByRole("combobox", { name: /source/i }));
+    await user.click(await screen.findByTitle("alt (intégré)"));
+    expect(await screen.findByTitle(/dune — vidy\.st/i)).toHaveAttribute("src", "https://vidy.st/movie/1?alt");
+  });
+
+  it("series: the episode picker drives the embedded player", async function() {
+    vi.resetModules();
+    const streams = vi.fn(async (pid: string) => [{ url: `https://vidy.st/${pid}`, quality: "auto", type: "iframe" as const }]);
+    vi.doMock("../../plugins/registry", () => ({
+      getPluginsForKind: () => [
+        { id: "vidy", name: "vidy.st", baseUrl: "https://vidy.st", supports: ["tv"], search: vi.fn(), details: vi.fn(), streams },
+      ],
+    }));
     vi.doMock("../../media/tmdb", () => ({
       detailsTmdb: async () => ({
-        source: "tmdb",
-        kind: "movie",
-        id: "1",
-        title: "Dune",
-        year: 2021,
-        poster: "https://example.com/poster.jpg",
-        genres: ["Science-Fiction"],
-        overview: "A mythic journey.",
-        providers: [],
-        providersLink: undefined,
-        externalLinks: [],
-        trailerUrl: undefined,
-        totalUnits: null,
-        ongoing: false,
+        source: "tmdb", kind: "tv", id: "9", title: "Severance", genres: [], providers: [], externalLinks: [],
+        totalUnits: 19, ongoing: true,
+        seasons: [{ number: 1, name: "Saison 1", episodes: 1 }, { number: 2, name: "Saison 2", episodes: 10 }],
       }),
     }));
     vi.doMock("../../lib/settings", () => ({
       useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
     }));
 
-    const { TitlePage: TitlePageError } = await import("../TitlePage");
-    renderAt(<TitlePageError />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    await screen.findByRole("heading", { name: /dune/i });
+    const { TitlePage: TitlePageTv } = await import("../TitlePage");
+    renderAt(<TitlePageTv />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/tv/9" });
 
     const user = userEvent.setup();
-    const sourcesTab = screen.getByRole("tab", { name: /sources/i });
-    await user.click(sourcesTab);
+    await user.click(await screen.findByRole("button", { name: /lire s1 é1/i }));
+    expect(await screen.findByTitle(/severance/i)).toHaveAttribute("src", "https://vidy.st/tv:9:1:1");
 
-    // Should show "no streams found" message
-    expect(await screen.findByText(/aucun flux trouvé/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /épisode suivant/i }));
+    await waitFor(() => expect(screen.getByTitle(/severance/i)).toHaveAttribute("src", "https://vidy.st/tv:9:2:1"));
+
+    await user.click(screen.getByRole("button", { name: /^épisode 7$/i }));
+    await waitFor(() => expect(screen.getByTitle(/severance/i)).toHaveAttribute("src", "https://vidy.st/tv:9:2:7"));
+
+    // back to the info cover
+    await user.click(screen.getByRole("button", { name: /infos/i }));
+    expect(await screen.findByRole("heading", { name: /severance/i })).toBeInTheDocument();
   });
 });

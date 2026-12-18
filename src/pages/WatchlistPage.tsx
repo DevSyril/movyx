@@ -86,7 +86,7 @@ export function WatchlistPage() {
   const items = data.filter((e) => kind === "all" || e.kind === kind);
 
   return (
-    <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+    <div className="page">
       <h1>Watchlist</h1>
       <Tabs
         defaultActiveKey="todo"

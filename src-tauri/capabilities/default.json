@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "opener:default",
@@ -14,17 +16,66 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://api.themoviedb.org/*" },
-        { "url": "https://image.tmdb.org/*" },
-        { "url": "https://graphql.anilist.co/*" },
-        { "url": "https://graphql.anilist.co" },
-        { "url": "https://api.rawg.io/*" },
-        { "url": "https://api.football-data.org/*" }
+        {
+          "url": "https://api.themoviedb.org/*"
+        },
+        {
+          "url": "https://image.tmdb.org/*"
+        },
+        {
+          "url": "https://graphql.anilist.co/*"
+        },
+        {
+          "url": "https://graphql.anilist.co"
+        },
+        {
+          "url": "https://api.rawg.io/*"
+        },
+        {
+          "url": "https://api.football-data.org/*"
+        },
+        {
+          "url": "https://s4.anilist.co/*"
+        },
+        {
+          "url": "https://media.rawg.io/*"
+        },
+        {
+          "url": "https://movy.sx/*"
+        },
+        {
+          "url": "https://*.movy.sx/*"
+        },
+        {
+          "url": "https://vidy.st/*"
+        },
+        {
+          "url": "https://*.vidy.st/*"
+        },
+        {
+          "url": "https://anime-sama.tv/*"
+        },
+        {
+          "url": "https://*.anime-sama.tv/*"
+        },
+        {
+          "url": "https://french-stream.net/*"
+        },
+        {
+          "url": "https://*.french-stream.net/*"
+        }
       ]
     },
     {
       "identifier": "fs:allow-write-text-file",
-      "allow": [{ "path": "$DOWNLOAD/**" }, { "path": "$DOCUMENT/**" }]
+      "allow": [
+        {
+          "path": "$DOWNLOAD/**"
+        },
+        {
+          "path": "$DOCUMENT/**"
+        }
+      ]
     }
   ]
 }

@@ -3,31 +3,33 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { Layout } from "../Layout";
 
+function renderLayout(route = "/") {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <Layout>Test Content</Layout>
+    </MemoryRouter>,
+  );
+}
+
 describe("Layout", () => {
-  it("renders Content with children", () => {
-    render(
-      <MemoryRouter>
-        <Layout>Test Content</Layout>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText("Test Content")).toBeInTheDocument();
+  it("renders children in the main region", () => {
+    renderLayout();
+    expect(screen.getByRole("main")).toHaveTextContent("Test Content");
   });
 
-  it("renders Sider with Nav menu", () => {
-    render(
-      <MemoryRouter>
-        <Layout>Test Content</Layout>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+  it("renders desktop and mobile navigation", () => {
+    renderLayout();
+    expect(screen.getByRole("navigation", { name: /navigation principale/i })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: /navigation mobile/i })).toBeInTheDocument();
   });
 
-  it("renders Brand in Sider", () => {
-    render(
-      <MemoryRouter>
-        <Layout>Test Content</Layout>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText("Movyx")).toBeInTheDocument();
+  it("renders the brand linking home", () => {
+    renderLayout("/watchlist");
+    expect(screen.getByRole("link", { name: /movyx, accueil/i })).toHaveAttribute("href", "/");
+  });
+
+  it("offers search from the top bar", () => {
+    renderLayout();
+    expect(screen.getByRole("button", { name: /rechercher/i })).toBeInTheDocument();
   });
 });

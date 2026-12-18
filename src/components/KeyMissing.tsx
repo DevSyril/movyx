@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import type { Source } from "../media/types";
 import type { FetchErrorKind } from "../lib/http";
 
@@ -10,14 +9,14 @@ export const SOURCE_LABEL: Record<Source, string> = {
   movySx: "movy.sx",
   animeSama: "anime-sama.tv",
   frenchStream: "french-stream.net",
+  vidy: "vidy.st",
 };
 
 export function KeyMissing({ source, invalid = false }: { source: Source; invalid?: boolean }) {
   const label = SOURCE_LABEL[source];
   return (
     <div className={"notice" + (invalid ? " notice--error" : "")} role="status">
-      {invalid ? `Clé ${label} invalide. ` : `Ajoute ta clé ${label} dans les Réglages. `}
-      <Link to="/settings">Ouvrir les Réglages</Link>
+      {invalid ? `Clé ${label} invalide. ` : `Clé ${label} manquante. Ajoute-la dans le fichier .env (VITE_${label.toUpperCase()}_KEY). `}
     </div>
   );
 }

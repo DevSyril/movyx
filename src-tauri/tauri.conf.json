@@ -37,5 +37,12 @@
       "minSdkVersion": 24,
       "versionCode": 1
     }
+  },
+  "plugins": {
+    "sql": {
+      "preload": [
+        "sqlite:movyx.db"
+      ]
+    }
   }
 }

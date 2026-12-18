@@ -5,7 +5,11 @@ import { renderAt } from "../../test/render";
 
 const listNights = vi.fn(async () => [] as unknown[]);
 const createNight = vi.fn(async () => 5);
-vi.mock("../../nights/repo", () => ({ listNights: () => listNights(), createNight: () => createNight() }));
+vi.mock("../../nights/repo", () => ({
+  listNights: () => listNights(),
+  listNightSummaries: () => listNights(),
+  createNight: () => createNight(),
+}));
 
 import { NightsPage } from "../NightsPage";
 

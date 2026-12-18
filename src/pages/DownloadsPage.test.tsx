@@ -8,7 +8,18 @@ vi.mock("../api/download", () => ({
   pauseDownload: vi.fn(),
   resumeDownload: vi.fn(),
   cancelDownload: vi.fn(),
+  deleteDownload: vi.fn(),
   openDownloadFolder: vi.fn(),
+  localStream: (d: { id: number }) => ({ url: `movyx-media://localhost/${d.id}/f.mp4`, quality: "1080p", type: "mp4" }),
+}));
+const deleteOfflineDetails = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("../offline/details", () => ({
+  deleteOfflineDetails: (...a: unknown[]) => deleteOfflineDetails(...a),
+  listOfflineDetails: async () =>
+    new Map([["anime:anime-123", { source: "anilist", kind: "anime", id: "anime-123", title: "Test Anime", poster: "data:image/jpeg;base64,AA" }]]),
+}));
+vi.mock("../components/VideoModal", () => ({
+  VideoModal: ({ source, title }: { source: { url: string }; title: string }) => <div role="dialog" aria-label={title} data-src={source.url} />,
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -16,7 +27,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 import { DownloadsPage } from "./DownloadsPage";
-import { listDownloads, pauseDownload, resumeDownload, cancelDownload, openDownloadFolder } from "../api/download";
+import { listDownloads, pauseDownload, resumeDownload, cancelDownload, deleteDownload, openDownloadFolder } from "../api/download";
 
 const mockDownloads = [
   {
@@ -31,6 +42,9 @@ const mockDownloads = [
     status: "downloading" as const,
     error: null,
     quality: "1080p",
+    format: "file" as const,
+    season: null,
+    episode: null,
     speed_bytes_per_sec: 5000000,
   },
   {
@@ -45,6 +59,9 @@ const mockDownloads = [
     status: "completed" as const,
     error: null,
     quality: "720p",
+    format: "file" as const,
+    season: null,
+    episode: null,
     speed_bytes_per_sec: 0,
   },
   {
@@ -59,6 +76,9 @@ const mockDownloads = [
     status: "failed" as const,
     error: "Network error: Connection timeout",
     quality: "480p",
+    format: "file" as const,
+    season: null,
+    episode: null,
     speed_bytes_per_sec: 0,
   },
   {
@@ -73,6 +93,9 @@ const mockDownloads = [
     status: "paused" as const,
     error: null,
     quality: "1080p",
+    format: "file" as const,
+    season: null,
+    episode: null,
     speed_bytes_per_sec: 0,
   },
 ];
@@ -138,7 +161,7 @@ describe("DownloadsPage", () => {
     vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
     renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /pause/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^pause$/i })).toBeInTheDocument();
     });
   });
 
@@ -167,6 +190,21 @@ describe("DownloadsPage", () => {
     });
   });
 
+  it("links a download to its title page kept for offline viewing", async () => {
+    vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
+    renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
+    const link = await screen.findByRole("link", { name: "Test Anime" });
+    expect(link).toHaveAttribute("href", "/title/anilist/anime/anime-123");
+  });
+
+  it("plays a completed download from disk in the in-app player", async () => {
+    vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
+    renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
+    const play = await screen.findByRole("button", { name: /^lire$/i });
+    await userEvent.click(play);
+    expect(screen.getByRole("dialog", { name: /test anime/i })).toHaveAttribute("data-src", "movyx-media://localhost/2/f.mp4");
+  });
+
   it("shows error message for failed downloads", async () => {
     vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
     renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
@@ -180,7 +218,7 @@ describe("DownloadsPage", () => {
     vi.mocked(pauseDownload).mockResolvedValue(undefined);
     const user = userEvent.setup();
     renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
-    const pauseButton = await screen.findByRole("button", { name: /pause/i });
+    const pauseButton = await screen.findByRole("button", { name: /^pause$/i });
     await user.click(pauseButton);
     await waitFor(() => expect(pauseDownload).toHaveBeenCalledWith(1));
   });
@@ -229,5 +267,31 @@ describe("DownloadsPage", () => {
     await waitFor(() => {
       expect(screen.getByText(/476.84 mb \/ 953.67 mb/i)).toBeInTheDocument();
     });
+  });
+
+  it("deletes a download after confirmation, with its sheet when it was the last copy", async () => {
+    vi.mocked(listDownloads).mockResolvedValue(mockDownloads);
+    vi.mocked(deleteDownload).mockResolvedValue(["anime", "anime-123"]);
+    renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
+
+    await userEvent.click(await screen.findByRole("button", { name: /supprimer test anime/i }));
+    expect(await screen.findByText(/la vidéo sera effacée du disque/i)).toBeInTheDocument();
+    expect(deleteDownload).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /^supprimer$/i }));
+
+    await waitFor(() => expect(deleteDownload).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(deleteOfflineDetails).toHaveBeenCalledWith("anime", "anime-123"));
+  });
+
+  it("keeps the sheet while another download of the same media remains", async () => {
+    const twin = { ...mockDownloads[1], id: 9, title: "Test Anime S01E02" };
+    vi.mocked(listDownloads).mockResolvedValue([...mockDownloads, twin]);
+    vi.mocked(deleteDownload).mockResolvedValue(["anime", "anime-123"]);
+    renderAt(<DownloadsPage />, { path: "/downloads", route: "/downloads" });
+
+    await userEvent.click(await screen.findByRole("button", { name: /supprimer test anime s01e02/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^supprimer$/i }));
+    await waitFor(() => expect(deleteDownload).toHaveBeenCalledWith(9));
+    expect(deleteOfflineDetails).not.toHaveBeenCalled();
   });
 });

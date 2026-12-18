@@ -8,6 +8,8 @@ interface VideoPlayerProps {
   autoPlay?: boolean;
   onError?: (error: string) => void;
   onEnded?: () => void;
+  /** Fill the parent box instead of keeping a 16:9 ratio. */
+  fill?: boolean;
 }
 
 interface VideoPlayerHandle {
@@ -17,7 +19,7 @@ interface VideoPlayerHandle {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
-  ({ source, autoPlay = true, onError, onEnded }, ref) => {
+  ({ source, autoPlay = true, onError, onEnded, fill = false }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const hlsRef = useRef<Hls | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -122,7 +124,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     }, [source.url, source.type, headers, referrer, autoPlay, onEnded, handleError, attemptPlay]);
 
     return (
-      <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", position: "relative" }}>
+      <div style={{ width: "100%", ...(fill ? { height: "100%" } : { aspectRatio: "16/9" }), background: "#000", position: "relative" }}>
         <video
           ref={videoRef}
           controls

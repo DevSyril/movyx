@@ -1,79 +1,85 @@
-import { Layout as AntLayout, Drawer, Button } from "antd";
-import { useState } from "react";
-import { Nav } from "./Nav";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Drawer } from "antd";
+import { Nav, navItems } from "./Nav";
 import { Icon } from "./Icon";
 import { Brand } from "./Brand";
 
-const { Header, Sider, Content } = AntLayout;
+const TAB_PATHS = ["/", "/browse", "/search", "/watchlist"];
+const tabs = navItems.filter((i) => TAB_PATHS.includes(i.to));
+const more = navItems.filter((i) => !TAB_PATHS.includes(i.to));
+
+/** Pages that open on a full-bleed image slide under the transparent top bar. */
+const isBleed = (path: string) => path === "/" || path.startsWith("/title/");
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [solid, setSolid] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setSolid(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+    setMoreOpen(false);
+  }, [pathname]);
+
+  const moreActive = more.some((i) => pathname.startsWith(i.to));
 
   return (
-    <AntLayout style={{ minHeight: "100vh" }}>
-      <Sider
-        trigger={null}
-        collapsible
-        collapsed={collapsed}
-        breakpoint="lg"
-        onBreakpoint={(broken) => setMobileOpen(broken)}
-        onCollapse={(collapsed) => setCollapsed(collapsed)}
-        theme="dark"
-        style={{
-          height: "100vh",
-          background: "var(--bg-raised)",
-          borderRight: "1px solid var(--line)",
-        }}
-      >
-        <div style={{ padding: 16, height: 48, display: "flex", alignItems: "center" }}>
+    <div className="shell">
+      <header className={"topbar" + (solid || !isBleed(pathname) ? " topbar--solid" : "")}>
+        <Link to="/" aria-label="Movyx, accueil">
           <Brand />
+        </Link>
+        <Nav />
+        <div className="topbar__end">
+          <button type="button" className="icon-btn" aria-label="Rechercher" onClick={() => navigate("/search")}>
+            <Icon name="search" />
+          </button>
         </div>
-        <Nav />
-      </Sider>
-      <AntLayout>
-        <Header
-          style={{
-            background: "var(--bg-raised)",
-            borderBottom: "1px solid var(--line)",
-            padding: "0 24px",
-            height: 64,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            position: "sticky",
-            top: 0,
-            zIndex: 10,
-          }}
+      </header>
+
+      <main className={"shell__main" + (isBleed(pathname) ? " shell__main--bleed" : "")}>{children}</main>
+
+      <nav className="tabbar" aria-label="Navigation mobile">
+        {tabs.map((t) => (
+          <NavLink key={t.to} to={t.to} end={t.to === "/"} className="tabbar__link">
+            <Icon name={t.icon} size={22} />
+            {t.label}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          className="tabbar__link icon-btn"
+          style={{ width: "auto", height: "auto", borderRadius: 0 }}
+          aria-current={moreActive ? "page" : undefined}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
         >
-          <Button
-            type="text"
-            icon={<Icon name="menu" />}
-            onClick={() => setMobileOpen(true)}
-            style={{ display: mobileOpen ? "none" : "block" }}
-            aria-label="Ouvrir le menu"
-          />
-        </Header>
-        <Content
-          style={{
-            marginTop: 0,
-            padding: 24,
-            minHeight: "calc(100vh - 64px)",
-            background: "var(--bg)",
-          }}
-        >
-          {children}
-        </Content>
-      </AntLayout>
-      <Drawer
-        title="Menu"
-        placement="left"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        width={256}
-      >
-        <Nav />
+          <Icon name="menu" size={22} />
+          Plus
+        </button>
+      </nav>
+
+      <Drawer placement="bottom" height="auto" open={moreOpen} onClose={() => setMoreOpen(false)} title="Plus" closable>
+        <ul className="more-list">
+          {more.map((i) => (
+            <li key={i.to}>
+              <NavLink to={i.to} className="more-list__link">
+                <Icon name={i.icon} />
+                {i.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </Drawer>
-    </AntLayout>
+    </div>
   );
 }

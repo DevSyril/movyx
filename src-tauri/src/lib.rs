@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind, DbInstances, DbPool};
 
+pub mod capture;
 pub mod download;
 
 fn migrations() -> Vec<Migration> {
@@ -82,6 +83,54 @@ CREATE TABLE downloads (
 );
 "#,
         },
+        Migration {
+            version: 3,
+            description: "downloads: episodes and HLS",
+            kind: MigrationKind::Up,
+            // SQLite cannot drop a UNIQUE constraint: rebuild the table. The old
+            // one blocked two episodes of a series at the same quality.
+            sql: r#"
+CREATE TABLE downloads_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  media_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  local_path TEXT NOT NULL,
+  total_bytes INTEGER,
+  downloaded_bytes INTEGER DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  error TEXT,
+  quality TEXT,
+  format TEXT NOT NULL DEFAULT 'file',
+  season INTEGER,
+  episode INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+INSERT INTO downloads_new (id, source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, error, quality, created_at, updated_at)
+  SELECT id, source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, error, quality, created_at, updated_at FROM downloads;
+DROP TABLE downloads;
+ALTER TABLE downloads_new RENAME TO downloads;
+CREATE INDEX downloads_media ON downloads (kind, media_id);
+"#,
+        },
+        Migration {
+            version: 4,
+            description: "title sheets kept for offline viewing",
+            kind: MigrationKind::Up,
+            sql: r#"
+CREATE TABLE offline_details (
+  source TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  saved_at TEXT NOT NULL,
+  PRIMARY KEY (source, kind, id)
+);
+"#,
+        },
     ]
 }
 
@@ -99,6 +148,12 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .register_asynchronous_uri_scheme_protocol(download::media_protocol::SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(download::media_protocol::serve(app, request).await);
+            });
+        })
         .setup(|app| {
             let app_handle = app.handle().clone();
             let db_instances: tauri::State<'_, DbInstances> = app.state();
@@ -119,8 +174,10 @@ pub fn run() {
             download::resume_download,
             download::cancel_download,
             download::list_downloads,
+            download::delete_download,
             download::open_download_folder,
             download::compute_checksum,
+            capture::capture_stream,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -16,7 +16,7 @@ const item = (source: "tmdb" | "anilist" | "rawg", kind: "movie" | "tv" | "anime
 describe("SearchPage (Ant Design)", () => {
   beforeEach(() => searchAll.mockReset());
 
-  it("renders search input with Ant Design Input.Search", async () => {
+  it("renders the search field", async () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune")] },
       { source: "anilist", items: [] },
@@ -25,7 +25,7 @@ describe("SearchPage (Ant Design)", () => {
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     const input = screen.getByPlaceholderText(/film, série, anime/i);
     expect(input).toBeInTheDocument();
-    expect(input.closest(".ant-input-wrapper")).toBeInTheDocument();
+    expect(input).toHaveAccessibleName(/rechercher/i);
   });
 
   it("renders filter with Ant Design Segmented", async () => {
@@ -40,7 +40,7 @@ describe("SearchPage (Ant Design)", () => {
     expect(screen.getByRole("radio", { name: /films/i })).toBeInTheDocument();
   });
 
-  it("shows results grouped by kind with Ant Design Card and List", async () => {
+  it("shows results grouped by kind", async () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune"), item("tmdb", "tv", "Dune: Prophecy")] },
       { source: "anilist", items: [item("anilist", "anime", "Dune anime")] },
@@ -48,12 +48,9 @@ describe("SearchPage (Ant Design)", () => {
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText("Dune")).toBeInTheDocument();
-    // Check for Card components
-    const cards = document.querySelectorAll(".ant-card");
-    expect(cards.length).toBeGreaterThanOrEqual(3);
-    // Check for List components
-    const lists = document.querySelectorAll(".ant-list");
-    expect(lists.length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole("region", { name: /^films \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /^séries & émissions \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /^animes \(1\)/i })).toBeInTheDocument();
   });
 
   it("shows key message with Ant Design Alert/Message", async () => {

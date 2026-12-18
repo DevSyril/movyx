@@ -4,14 +4,8 @@ import { MemoryRouter } from "react-router";
 import { Nav } from "./Nav";
 
 describe("Nav", () => {
-  it("renders the six sections as menu items", () => {
-    render(
-      <MemoryRouter>
-        <Nav />
-      </MemoryRouter>,
-    );
-    for (const name of ["Accueil", "Recherche", "Watchlist", "Soirées", "Foot", "Réglages"]) {
-      expect(screen.getByRole("menuitem", { name: new RegExp(name) })).toBeInTheDocument();
-    }
+  it("exposes a labelled primary navigation", () => {
+    render(<MemoryRouter><Nav /></MemoryRouter>);
+    expect(screen.getByRole("navigation", { name: /navigation principale/i })).toBeInTheDocument();
   });
 });

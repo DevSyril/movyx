@@ -1,5 +1,5 @@
 import { getJson, type HttpFetch } from "../lib/http";
-import type { MediaDetails, MediaItem, Provider, ProviderType } from "./types";
+import type { MediaDetails, MediaItem, Provider, ProviderType, Season } from "./types";
 
 const API = "https://api.themoviedb.org/3";
 const IMG = "https://image.tmdb.org/t/p";
@@ -12,6 +12,7 @@ interface TmdbResult {
   release_date?: string;
   first_air_date?: string;
   poster_path?: string | null;
+  backdrop_path?: string | null;
   overview?: string;
 }
 
@@ -26,6 +27,7 @@ interface TmdbDetails extends TmdbResult {
   genres?: { name: string }[];
   homepage?: string;
   number_of_episodes?: number;
+  seasons?: { season_number: number; name?: string; episode_count?: number }[];
   status?: string;
   videos?: { results: { site: string; type: string; key: string; iso_639_1?: string }[] };
   "watch/providers"?: { results: Record<string, TmdbRegionProviders> };
@@ -41,6 +43,7 @@ function url(path: string, key: string, params: Record<string, string> = {}): st
 
 const yearOf = (date?: string) => (date ? Number(date.slice(0, 4)) || undefined : undefined);
 const poster = (path?: string | null) => (path ? `${IMG}/w342${path}` : undefined);
+const backdrop = (path?: string | null) => (path ? `${IMG}/w1280${path}` : undefined);
 
 function toItem(r: TmdbResult, kind: "movie" | "tv"): MediaItem {
   return {
@@ -50,8 +53,17 @@ function toItem(r: TmdbResult, kind: "movie" | "tv"): MediaItem {
     title: r.title ?? r.name ?? "Sans titre",
     year: yearOf(r.release_date ?? r.first_air_date),
     poster: poster(r.poster_path),
+    backdrop: backdrop(r.backdrop_path),
     overview: r.overview || undefined,
   };
+}
+
+function mapSeasons(raw: NonNullable<TmdbDetails["seasons"]>): Season[] {
+  const all = raw
+    .filter((s) => (s.episode_count ?? 0) > 0)
+    .map((s) => ({ number: s.season_number, name: s.name || `Saison ${s.season_number}`, episodes: s.episode_count! }));
+  const regular = all.filter((s) => s.number > 0);
+  return regular.length > 0 ? regular : all;
 }
 
 function mapResults(results: TmdbResult[], fallbackKind?: "movie" | "tv"): MediaItem[] {
@@ -74,6 +86,34 @@ export async function trendingTmdb(key: string, f?: HttpFetch): Promise<MediaIte
 export async function upcomingTmdb(key: string, region: string, f?: HttpFetch): Promise<MediaItem[]> {
   const data = await getJson<{ results: TmdbResult[] }>(url("/movie/upcoming", key, { region }), { source: "tmdb", fetch: f });
   return mapResults(data.results, "movie");
+}
+
+export interface DiscoverParams {
+  with_genres?: string;
+  year?: string;
+  with_origin_country?: string;
+  sort_by?: string;
+  "vote_average.gte"?: string;
+  page?: string;
+}
+
+export async function discoverTmdb(
+  kind: "movie" | "tv",
+  key: string,
+  region: string,
+  params: DiscoverParams = {},
+  f?: HttpFetch,
+): Promise<{ results: MediaItem[]; total_pages: number; total_results: number }> {
+  const endpoint = kind === "movie" ? "/discover/movie" : "/discover/tv";
+  const data = await getJson<{ results: TmdbResult[]; total_pages: number; total_results: number }>(
+    url(endpoint, key, { region, ...params }),
+    { source: "tmdb", fetch: f },
+  );
+  return {
+    results: mapResults(data.results, kind),
+    total_pages: data.total_pages,
+    total_results: data.total_results,
+  };
 }
 
 const PROVIDER_ORDER: ProviderType[] = ["flatrate", "free", "ads", "rent", "buy"];
@@ -119,6 +159,7 @@ export async function detailsTmdb(
       { label: "Fiche TMDB", url: `https://www.themoviedb.org/${kind}/${id}` },
     ],
     totalUnits: kind === "tv" ? (d.number_of_episodes ?? null) : undefined,
+    seasons: kind === "tv" ? mapSeasons(d.seasons ?? []) : undefined,
     ongoing: kind === "tv" ? ["Returning Series", "In Production", "Planned"].includes(d.status ?? "") : false,
   };
 }

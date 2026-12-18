@@ -9,6 +9,7 @@ interface AlMedia {
   status?: string | null;
   title: { romaji?: string | null; english?: string | null };
   coverImage?: { large?: string | null };
+  bannerImage?: string | null;
   startDate?: { year?: number | null };
   description?: string | null;
   genres?: string[];
@@ -19,7 +20,7 @@ interface AlMedia {
   siteUrl?: string;
 }
 
-const CARD_FIELDS = "id type title { romaji english } coverImage { large } startDate { year } description(asHtml: false)";
+const CARD_FIELDS = "id type title { romaji english } coverImage { large } bannerImage startDate { year } description(asHtml: false)";
 
 export function stripHtml(s: string): string {
   return s
@@ -56,6 +57,7 @@ function toItem(m: AlMedia): MediaItem {
     title: m.title.english || m.title.romaji || "Sans titre",
     year: m.startDate?.year ?? undefined,
     poster: m.coverImage?.large ?? undefined,
+    backdrop: m.bannerImage ?? undefined,
     overview: m.description ? stripHtml(m.description) : undefined,
   };
 }
@@ -76,6 +78,59 @@ export async function trendingAnilist(f?: HttpFetch): Promise<MediaItem[]> {
     f,
   );
   return data.Page.media.map(toItem);
+}
+
+export interface AnilistDiscoverParams {
+  genre?: string;
+  season?: string;
+  seasonYear?: number;
+  sort?: string;
+  page?: number;
+  perPage?: number;
+}
+
+export async function discoverAnilist(
+  params: AnilistDiscoverParams = {},
+  f?: HttpFetch,
+): Promise<{ media: MediaItem[]; pageInfo: { total: number; perPage: number; currentPage: number; lastPage: number } }> {
+  const { genre, season, seasonYear, sort = "TRENDING_DESC", page = 1, perPage = 20 } = params;
+  
+  const filters: string[] = ["type: ANIME", "isAdult: false"];
+  if (genre) filters.push(`genre_in: ["${genre}"]`);
+  if (season) filters.push(`season: ${season.toUpperCase()}`);
+  if (seasonYear) filters.push(`seasonYear: ${seasonYear}`);
+  
+  const filterStr = filters.join(", ");
+  const sortMap: Record<string, string> = {
+    "popularity.desc": "POPULARITY_DESC",
+    "score.desc": "SCORE_DESC",
+    "trending.desc": "TRENDING_DESC",
+    "start_date.desc": "START_DATE_DESC",
+    "title.romaji": "TITLE_ROMAJI",
+  };
+  const anilistSort = sortMap[sort] || "TRENDING_DESC";
+
+  const query = `
+    query ($page: Int, $perPage: Int) {
+      Page(page: $page, perPage: $perPage) {
+        pageInfo { total perPage currentPage lastPage }
+        media(${filterStr}, sort: ${anilistSort}) {
+          ${CARD_FIELDS}
+        }
+      }
+    }
+  `;
+  
+  const data = await gql<{ Page: { pageInfo: { total: number; perPage: number; currentPage: number; lastPage: number }; media: AlMedia[] } }>(
+    query,
+    { page, perPage },
+    f,
+  );
+  
+  return {
+    media: data.Page.media.map(toItem),
+    pageInfo: data.Page.pageInfo,
+  };
 }
 
 export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDetails> {

@@ -104,3 +104,113 @@ test('search navigates to title page on result click', async ({ page }) => {
     await expect(page).toHaveURL(/\/title\//);
   }
 });
+
+test('search returns results from multiple sources', async ({ page }) => {
+  // Track requests for debugging
+  const requests: string[] = [];
+  page.on('request', (req) => requests.push(req.url()));
+  
+  // Mock AniList API response to avoid network dependency
+  await page.route('https://graphql.anilist.co', async (route) => {
+    const request = route.request();
+    const postData = request.postData();
+    if (postData && postData.includes('search')) {
+      // Return mock anime results for "matrix"
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            Page: {
+              media: [
+                { id: 1, type: 'ANIME', title: { romaji: 'Matrix Anime', english: 'The Matrix Anime' }, coverImage: { large: 'https://example.com/poster1.jpg' }, startDate: { year: 1999 }, description: 'Test description', genres: ['Action', 'Sci-Fi'], episodes: 13, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/1' },
+                { id: 2, type: 'ANIME', title: { romaji: 'Matrix Reloaded', english: 'The Matrix Reloaded' }, coverImage: { large: 'https://example.com/poster2.jpg' }, startDate: { year: 2003 }, description: 'Test description 2', genres: ['Action', 'Sci-Fi'], episodes: 26, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/2' },
+                { id: 3, type: 'MANGA', title: { romaji: 'Matrix Manga', english: 'The Matrix Manga' }, coverImage: { large: 'https://example.com/poster3.jpg' }, startDate: { year: 2000 }, description: 'Test description 3', genres: ['Action', 'Sci-Fi'], episodes: null, chapters: 10, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/manga/3' },
+                { id: 4, type: 'ANIME', title: { romaji: 'Matrix Revolution', english: 'The Matrix Revolution' }, coverImage: { large: 'https://example.com/poster4.jpg' }, startDate: { year: 2003 }, description: 'Test description 4', genres: ['Action', 'Sci-Fi'], episodes: 12, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/4' },
+              ]
+            }
+          }
+        })
+      });
+    } else {
+      await route.continue();
+    }
+  });
+
+  // Mock anime-sama search
+  await page.route('**/anime-sama.tv/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: `
+        <div class="anime-card" data-id="matrix-1">
+          <h3>Matrix (anime-sama)</h3>
+          <img src="https://example.com/poster5.jpg" />
+          <span class="year">1999</span>
+        </div>
+        <div class="anime-card" data-id="matrix-2">
+          <h3>Matrix Reloaded (anime-sama)</h3>
+          <img src="https://example.com/poster6.jpg" />
+          <span class="year">2003</span>
+        </div>
+      `
+    });
+  });
+
+  // Mock french-stream search - matches the expected HTML structure
+  await page.route('**/french-stream**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: `
+        <div class="film" data-id="matrix-1">
+          <h3>Matrix (french-stream)</h3>
+          <img data-src="https://example.com/poster7.jpg" />
+          <span class="year">1999</span>
+          <a href="/film/matrix-123">Link</a>
+        </div>
+        <div class="film" data-id="matrix-2">
+          <h3>Matrix Reloaded (french-stream)</h3>
+          <img data-src="https://example.com/poster8.jpg" />
+          <span class="year">2003</span>
+          <a href="/film/matrix-456">Link</a>
+        </div>
+      `
+    });
+  });
+
+  // Pre-seed settings in localStorage before navigation
+  await page.goto(`${BASE_URL}/#/search`);
+  await page.evaluate(() => {
+    localStorage.setItem('movyx-settings', JSON.stringify({
+      tmdbKey: '',
+      rawgKey: '',
+      footballKey: '',
+      region: 'FR',
+      plugins: {}
+    }));
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  
+  // Wait for settings to load - give React Query time to resolve
+  await page.waitForTimeout(3000);
+  
+  await page.fill('.ant-input-search input', 'matrix');
+  // Wait for individual result cards (MediaCard components with class "card")
+  await page.waitForSelector('.card[data-source]', { timeout: 20000 });
+  
+  const cards = page.locator('.card[data-source]');
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(3);
+  
+  // Verify unique sources >= 2
+  const sources = new Set<string>();
+  for (let i = 0; i < count; i++) {
+    const source = await cards.nth(i).getAttribute('data-source');
+    if (source) sources.add(source);
+  }
+  console.log('Requests made:', requests.filter(r => r.includes('anime-sama') || r.includes('french-stream') || r.includes('graphql')));
+  console.log('Sources found:', Array.from(sources));
+  expect(sources.size).toBeGreaterThanOrEqual(2);
+});

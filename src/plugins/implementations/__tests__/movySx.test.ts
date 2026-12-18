@@ -2,30 +2,6 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { movySx } from '../movySx';
 import { setGlobalFetch } from '../../http';
 
-const MOVY_SX_SEARCH_HTML = `
-<!DOCTYPE html>
-<html>
-<body>
-  <div class="films-list">
-    <div class="film" data-id="123">
-      <a href="/film/123-matrix">
-        <img data-src="https://movy.sx/poster/matrix.jpg" alt="Matrix" />
-        <h3>Matrix</h3>
-        <span class="year">1999</span>
-      </a>
-    </div>
-    <div class="film" data-id="456">
-      <a href="/film/456-inception">
-        <img data-src="https://movy.sx/poster/inception.jpg" alt="Inception" />
-        <h3>Inception</h3>
-        <span class="year">2010</span>
-      </a>
-    </div>
-  </div>
-</body>
-</html>
-`;
-
 const MOVY_SX_DETAILS_HTML = `
 <!DOCTYPE html>
 <html>
@@ -97,46 +73,62 @@ describe('movySx plugin', () => {
     setGlobalFetch(null);
   });
 
-  it('search returns MediaItem[] from HTML', async () => {
-    const mockFetch = createMockFetch(MOVY_SX_SEARCH_HTML);
+  it('search returns empty array (uses TMDB for search)', async () => {
+    const mockFetch = createMockFetch('<html></html>');
     setGlobalFetch(mockFetch);
 
     const results = await movySx.search('matrix', {});
-    expect(results.length).toBeGreaterThan(0);
-    expect(results[0].title).toBe('Matrix');
-    expect(results[0].source).toBe('movySx');
-    expect(results[0].id).toBe('123');
-    expect(results[0].year).toBe(1999);
-    expect(results[0].poster).toContain('matrix.jpg');
+    expect(results).toEqual([]);
   });
 
-  it('details returns MediaDetails with genres and episodes', async () => {
+  it('details returns MediaDetails with genres and episodes for movie:TMDB_ID', async () => {
     const mockFetch = createMockFetch(MOVY_SX_DETAILS_HTML);
     setGlobalFetch(mockFetch);
 
-    const details = await movySx.details('123');
+    const details = await movySx.details('movie:123');
     expect(details.title).toBe('Matrix');
     expect(details.year).toBe(1999);
     expect(details.genres).toContain('Action');
     expect(details.genres).toContain('Sci-Fi');
     expect(details.overview).toContain('computer hacker');
+    expect(details.id).toBe('123');
+    expect(details.kind).toBe('movie');
   });
 
-  it('streams returns playable HLS/MP4 URLs', async () => {
+  it('details returns MediaDetails for tv:TMDB_ID', async () => {
+    const mockFetch = createMockFetch(MOVY_SX_DETAILS_HTML);
+    setGlobalFetch(mockFetch);
+
+    const details = await movySx.details('tv:456');
+    expect(details.title).toBe('Matrix');
+    expect(details.id).toBe('456');
+    expect(details.kind).toBe('tv');
+  });
+
+  it('streams returns playable HLS/MP4 URLs for movie:TMDB_ID', async () => {
     const mockFetch = createMockFetch(MOVY_SX_STREAMS_HTML);
     setGlobalFetch(mockFetch);
 
-    const streams = await movySx.streams('123');
+    const streams = await movySx.streams('movie:123');
     expect(streams.length).toBeGreaterThan(0);
     expect(streams[0].type).toMatch(/hls|mp4/);
     expect(streams[0].url).toContain('.m3u8');
+  });
+
+  it('streams returns playable HLS/MP4 URLs for tv:TMDB_ID', async () => {
+    const mockFetch = createMockFetch(MOVY_SX_STREAMS_HTML);
+    setGlobalFetch(mockFetch);
+
+    const streams = await movySx.streams('tv:123');
+    expect(streams.length).toBeGreaterThan(0);
+    expect(streams[0].type).toMatch(/hls|mp4/);
   });
 
   it('handles Cloudflare challenge gracefully', async () => {
     const mockFetch = createMockFetch(MOVY_SX_CLOUDFLARE_HTML);
     setGlobalFetch(mockFetch);
 
-    const streams = await movySx.streams('123');
+    const streams = await movySx.streams('movie:123');
     expect(streams.length).toBe(1);
     expect(streams[0].error).toBeDefined();
     expect(streams[0].error?.type).toBe('cloudflare');

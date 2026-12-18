@@ -21,26 +21,22 @@ vi.mock("../../football/repo", () => ({ listFollowed: async () => [] }));
 import { HomePage } from "../HomePage";
 
 describe("HomePage (Ant Design)", () => {
-  it("renders sections with Ant Design Card", async () => {
+  it("renders each section as a labelled region", async () => {
     renderAt(<HomePage />);
-    expect(await screen.findByText(/tendances films/i)).toBeInTheDocument();
-    expect(await screen.findByText(/prochaine soirée/i)).toBeInTheDocument();
-    // Check for Ant Design Card components
-    const cards = document.querySelectorAll(".ant-card");
-    expect(cards.length).toBeGreaterThan(0);
+    expect(await screen.findByRole("region", { name: /tendances films/i })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: /prochaine soirée/i })).toBeInTheDocument();
   });
 
-  it("uses Ant Design Card for upcoming night", async () => {
+  it("links the upcoming night to its page", async () => {
     renderAt(<HomePage />);
-    expect(await screen.findByText("Nuit SF")).toBeInTheDocument();
-    const card = screen.getByText("Nuit SF").closest(".ant-card");
-    expect(card).toBeInTheDocument();
+    const link = (await screen.findByText("Nuit SF")).closest("a");
+    expect(link).toHaveAttribute("href", "/nights/2");
   });
 
-  it("uses Ant Design List for media rows", async () => {
+  it("renders media rows as poster links", async () => {
     renderAt(<HomePage />);
-    expect(await screen.findByText("Frieren")).toBeInTheDocument();
-    const list = document.querySelector(".ant-list");
-    expect(list).toBeInTheDocument();
+    const link = (await screen.findByText("Frieren")).closest("a");
+    expect(link).toHaveAttribute("href", "/title/anilist/anime/1");
+    expect(link?.closest(".rail__track")).toBeInTheDocument();
   });
 });

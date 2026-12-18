@@ -1,38 +1,29 @@
-import { useLocation, useNavigate } from "react-router";
-import { Menu } from "antd";
-import { Icon, type IconName } from "./Icon";
+import { NavLink } from "react-router";
+import type { IconName } from "./Icon";
 
 export const navItems: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Accueil", icon: "home" },
+  { to: "/browse", label: "Explorer", icon: "compass" },
   { to: "/search", label: "Recherche", icon: "search" },
   { to: "/watchlist", label: "Watchlist", icon: "list" },
   { to: "/nights", label: "Soirées", icon: "ticket" },
   { to: "/football", label: "Foot", icon: "ball" },
   { to: "/downloads", label: "Téléchargements", icon: "download" },
-  { to: "/settings", label: "Réglages", icon: "gear" },
 ];
 
-export function Nav() {
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  const items = navItems.map((item) => ({
-    key: item.to,
-    label: (
-      <>
-        <Icon name={item.icon} style={{ marginRight: 8 }} />
-        <span>{item.label}</span>
-      </>
-    ),
-  }));
-
+/** Primary text navigation shown in the top bar (search lives behind its own icon). */
+export function Nav({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <Menu
-      mode="inline"
-      theme="dark"
-      items={items}
-      selectedKeys={[location.pathname]}
-      onClick={(info) => navigate(info.key as string)}
-    />
+    <nav aria-label="Navigation principale">
+      <ul className="nav">
+        {navItems.filter((i) => i.to !== "/search").map((item) => (
+          <li key={item.to}>
+            <NavLink to={item.to} end={item.to === "/"} className="nav__link" onClick={onNavigate}>
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

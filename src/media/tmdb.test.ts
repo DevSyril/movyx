@@ -98,4 +98,18 @@ describe("detailsTmdb", () => {
     const d = await detailsTmdb("tv", "2", "KEY", "FR", json({ id: 2, name: "S", status: "Ended", number_of_episodes: 20, genres: [], videos: { results: [] }, "watch/providers": { results: {} } }));
     expect(d.ongoing).toBe(false);
   });
+
+  it("tv seasons skip specials and empty seasons", async () => {
+    const d = await detailsTmdb("tv", "2", "KEY", "FR", json({ id: 2, name: "S", genres: [], videos: { results: [] }, "watch/providers": { results: {} },
+      seasons: [
+        { season_number: 0, name: "Épisodes spéciaux", episode_count: 3 },
+        { season_number: 1, name: "Saison 1", episode_count: 10 },
+        { season_number: 2, name: "", episode_count: 8 },
+        { season_number: 3, name: "Saison 3", episode_count: 0 },
+      ] }));
+    expect(d.seasons).toEqual([
+      { number: 1, name: "Saison 1", episodes: 10 },
+      { number: 2, name: "Saison 2", episodes: 8 },
+    ]);
+  });
 });

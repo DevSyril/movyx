@@ -137,6 +137,7 @@ export const animeSama: ScraperPlugin = {
   name: 'anime-sama.tv',
   baseUrl: 'https://anime-sama.tv',
   supports: ['anime'],
+  tauriOnly: true,
   search: async (q: string, _opts: SearchOpts): Promise<MediaItem[]> => {
     try {
       const searchUrl = `/search/${encodeURIComponent(q)}`;

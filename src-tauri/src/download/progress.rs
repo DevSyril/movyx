@@ -58,7 +58,25 @@ impl From<DownloadId> for i64 {
     }
 }
 
+/// How a download is stored: one file, or an HLS playlist plus its segments.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadFormat {
+    File,
+    Hls,
+}
+
+impl fmt::Display for DownloadFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            DownloadFormat::File => "file",
+            DownloadFormat::Hls => "hls",
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Download {
     pub id: DownloadId,
     pub source: String,
@@ -72,6 +90,9 @@ pub struct Download {
     pub status: DownloadStatus,
     pub error: Option<String>,
     pub quality: Option<String>,
+    pub format: DownloadFormat,
+    pub season: Option<i64>,
+    pub episode: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
 }

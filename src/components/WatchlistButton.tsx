@@ -21,24 +21,24 @@ export function WatchlistButton({ item, total }: { item: MediaItem; total: numbe
   if (isLoading) return null;
   if (!entry) {
     return (
-      <button className="btn btn--primary" onClick={async () => { await addEntry(item, total); await refresh(); }}>
-        <Icon name="plus" size={18} /> Ajouter à ma watchlist
+      <button type="button" className="cta cta--ghost" onClick={async () => { await addEntry(item, total); await refresh(); }}>
+        <Icon name="plus" size={20} /> Ajouter à ma watchlist
       </button>
     );
   }
   return (
-    <div className="row" style={{ flexWrap: "nowrap" }}>
+    <div className="watch-state">
       <select
         aria-label="Statut dans la watchlist"
         value={entry.status}
         onChange={async (e) => { await setStatus(key, e.target.value as WatchStatus); await refresh(); }}
-        style={{ width: "auto" }}
+        className="watch-state__select"
       >
         {(Object.keys(STATUS_LABEL) as WatchStatus[]).map((s) => (
           <option key={s} value={s}>{STATUS_LABEL[s]}</option>
         ))}
       </select>
-      <button className="btn btn--ghost btn--danger" aria-label="Retirer de la watchlist" onClick={async () => { await removeEntry(key); await refresh(); }}>
+      <button type="button" className="round-btn" aria-label="Retirer de la watchlist" onClick={async () => { await removeEntry(key); await refresh(); }}>
         <Icon name="trash" size={18} />
       </button>
     </div>

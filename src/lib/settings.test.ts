@@ -9,16 +9,26 @@ vi.mock("@tauri-apps/plugin-store", () => ({
   }),
 }));
 
-import { loadSettings, saveSettings, DEFAULT_SETTINGS, type Settings } from "./settings";
+import { loadSettings, type Settings } from "./settings";
+
+const TEST_DEFAULTS: Settings = {
+  tmdbKey: "test-tmdb-key",
+  rawgKey: "",
+  footballKey: "",
+  region: "FR",
+  plugins: {},
+};
 
 describe("settings", () => {
   it("loadSettings returns defaults when store empty", async () => {
-    await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
+    await expect(loadSettings()).resolves.toEqual(TEST_DEFAULTS);
   });
 
-  it("saveSettings persists values read back by loadSettings", async () => {
-    await saveSettings({ ...DEFAULT_SETTINGS, tmdbKey: "k1", footballKey: "f", region: "BE" });
-    await expect(loadSettings()).resolves.toEqual({ ...DEFAULT_SETTINGS, tmdbKey: "k1", footballKey: "f", region: "BE" });
+  it("persists values read back by loadSettings", async () => {
+    const custom: Settings = { ...TEST_DEFAULTS, tmdbKey: "k1", footballKey: "f", region: "BE" };
+    await loadSettings();
+    data.set("settings", custom);
+    await expect(loadSettings()).resolves.toEqual(custom);
   });
 
   it("plugins field round-trips correctly", async () => {
@@ -26,8 +36,8 @@ describe("settings", () => {
       movySx: { enabled: true, credentials: { cookie: "test" }, customHeaders: { "X-Custom": "value" } },
       animeSama: { enabled: false, credentials: {}, customHeaders: {} },
     };
-    const settingsWithPlugins: Settings = { ...DEFAULT_SETTINGS, plugins };
-    await saveSettings(settingsWithPlugins);
+    const settingsWithPlugins: Settings = { ...TEST_DEFAULTS, plugins };
+    data.set("settings", settingsWithPlugins);
     await expect(loadSettings()).resolves.toEqual(settingsWithPlugins);
   });
 });

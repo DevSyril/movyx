@@ -1,4 +1,5 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { isTauri } from '../lib/platform';
 
 const USER_AGENTS: string[] = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -109,8 +110,10 @@ export function setGlobalFetch(fn: typeof fetch | null): void {
 
 function getFetchFn(): typeof fetch {
   if (globalFetch) return globalFetch;
-  if (typeof window !== 'undefined' && window.fetch && !(window as unknown as { __TAURI__?: unknown }).__TAURI__) return window.fetch.bind(window);
-  if (typeof globalThis !== 'undefined' && globalThis.fetch && !(globalThis as unknown as { __TAURI__?: unknown }).__TAURI__) return globalThis.fetch.bind(globalThis);
+  // In the app, the native client: no CORS, and it may send Referer / User-Agent.
+  if (isTauri()) return tauriFetch;
+  if (typeof window !== 'undefined' && window.fetch) return window.fetch.bind(window);
+  if (typeof globalThis !== 'undefined' && globalThis.fetch) return globalThis.fetch.bind(globalThis);
   return tauriFetch;
 }
 

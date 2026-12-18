@@ -1,10 +1,22 @@
-import { useEffect, useRef } from "react";
-import { Table, Tag, Button, Space, Progress, Empty, Typography, message, Spin } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Table, Tag, Button, Space, Progress, Empty, Typography, message, Popconfirm } from "antd";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { deleteOfflineDetails, listOfflineDetails } from "../offline/details";
 import { listen } from "@tauri-apps/api/event";
-import { listDownloads, pauseDownload, resumeDownload, cancelDownload, openDownloadFolder } from "../api/download";
+import {
+  listDownloads,
+  localStream,
+  pauseDownload,
+  resumeDownload,
+  cancelDownload,
+  deleteDownload,
+  openDownloadFolder,
+} from "../api/download";
+import { VideoModal } from "../components/VideoModal";
 import type { Download } from "../api/download";
 import { Icon } from "../components/Icon";
+import { Loader } from "../components/Loader";
 
 const { Title } = Typography;
 
@@ -42,6 +54,9 @@ function formatSpeed(bytesPerSec: number | undefined): string {
 export function DownloadsPage() {
   const queryClient = useQueryClient();
   const progressListenerRef = useRef<() => void>(() => {});
+  const [playing, setPlaying] = useState<Download | null>(null);
+  // Sheets kept for offline viewing: link each download to its title page.
+  const { data: sheets } = useQuery({ queryKey: ["offline-details"], queryFn: listOfflineDetails });
 
   const { data: downloads = [], isLoading, refetch } = useQuery({
     queryKey: ["downloads"],
@@ -83,14 +98,23 @@ export function DownloadsPage() {
       dataIndex: "title",
       key: "title",
       width: 300,
-      render: (_value: unknown, record: Download) => (
-        <div>
-          <div style={{ fontWeight: 500 }}>{record.title}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {record.source} • {record.kind} • {record.quality}
-          </Typography.Text>
-        </div>
-      ),
+      render: (_value: unknown, record: Download) => {
+        const sheet = sheets?.get(`${record.kind}:${record.mediaId}`);
+        const episode = record.season != null && record.episode != null ? `?s=${record.season}&e=${record.episode}` : "";
+        return (
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            {sheet?.poster && <img src={sheet.poster} alt="" width={40} height={60} style={{ objectFit: "cover", borderRadius: 4, flex: "none" }} />}
+            <div>
+              <div style={{ fontWeight: 500 }}>
+                {sheet ? <Link to={`/title/${sheet.source}/${sheet.kind}/${sheet.id}${episode}`}>{record.title}</Link> : record.title}
+              </div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {record.source} • {record.kind} • {record.quality}
+              </Typography.Text>
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: "Qualité",
@@ -177,6 +201,11 @@ export function DownloadsPage() {
               </Button>
             )}
             {record.status === "completed" && (
+              <Button type="primary" icon={<Icon name="play" />} onClick={() => setPlaying(record)}>
+                Lire
+              </Button>
+            )}
+            {record.status === "completed" && (
               <Button
                 type="text"
                 icon={<Icon name="folder" />}
@@ -186,6 +215,18 @@ export function DownloadsPage() {
                 Ouvrir dossier
               </Button>
             )}
+            <Popconfirm
+              title="Supprimer ce téléchargement ?"
+              description={record.status === "completed" ? "La vidéo sera effacée du disque." : "Les fichiers déjà reçus seront effacés."}
+              okText="Supprimer"
+              cancelText="Garder"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDelete(record)}
+            >
+              <Button type="text" danger icon={<Icon name="trash" />} aria-label={`Supprimer ${record.title}`}>
+                Supprimer
+              </Button>
+            </Popconfirm>
             {record.status === "failed" && record.error && (
               <Typography.Text type="secondary" style={{ fontSize: 11 }} title={record.error}>
                 {record.error.slice(0, 30)}...
@@ -227,6 +268,21 @@ export function DownloadsPage() {
     }
   };
 
+  const handleDelete = async (record: Download) => {
+    try {
+      await deleteDownload(record.id);
+      // The title sheet only served this media offline: drop it with its last copy.
+      const others = downloads.some((d) => d.id !== record.id && d.kind === record.kind && d.mediaId === record.mediaId);
+      if (!others) await deleteOfflineDetails(record.kind, record.mediaId).catch(() => {});
+      if (playing?.id === record.id) setPlaying(null);
+      await queryClient.invalidateQueries({ queryKey: ["downloads"] });
+      void queryClient.invalidateQueries({ queryKey: ["offline-details"] });
+      message.success("Téléchargement supprimé");
+    } catch (err) {
+      message.error(`Suppression impossible : ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const handleOpenFolder = async (id: number) => {
     try {
       await openDownloadFolder(id);
@@ -236,14 +292,14 @@ export function DownloadsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1200, margin: "0 auto" }}>
+    <div className="page">
       <Title level={2} style={{ marginBottom: 24 }}>
         Téléchargements
       </Title>
 
       {isLoading ? (
-        <div style={{ textAlign: "center", padding: 48 }} data-testid="loading-spinner">
-          <Spin size="large" />
+        <div data-testid="loading-spinner">
+          <Loader label="Chargement des téléchargements…" />
         </div>
       ) : downloads.length === 0 ? (
         <Empty
@@ -260,6 +316,10 @@ export function DownloadsPage() {
           bordered
           size="middle"
         />
+      )}
+
+      {playing && (
+        <VideoModal open onClose={() => setPlaying(null)} source={localStream(playing)} title={playing.title} />
       )}
     </div>
   );

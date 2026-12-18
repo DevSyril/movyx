@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Input, Segmented, List, Typography, Space, Card, Skeleton, Empty } from "antd";
+import { Input, Segmented, Typography, Space, Empty } from "antd";
 import type { FetchErrorKind } from "../lib/http";
 import { searchAll, type SourceResult } from "../media/search";
 import { useSettings } from "../lib/settings";
 import type { MediaItem, MediaKind } from "../media/types";
-import { MediaCard } from "../components/MediaCard";
+import { Rail, PosterGrid, PosterSkeleton } from "../components/Rail";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
+import { Icon } from "../components/Icon";
 
 const { Text } = Typography;
 
@@ -73,49 +74,40 @@ export function SearchPage() {
   }, [data, filter]);
 
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-      <h1>Recherche</h1>
-      <Input.Search
+    <div className="page">
+      <h1 className="sr-only">Recherche</h1>
+      <Input
+        size="large"
+        variant="borderless"
+        className="search-field"
+        prefix={<Icon name="search" size={26} />}
+        allowClear
         placeholder="Film, série, anime, manga, jeu…"
         value={text}
         onChange={(e) => setText(e.target.value)}
         autoFocus
         aria-label="Rechercher"
-        enterButton
-        style={{ width: "100%", marginBottom: 16 }}
+        style={{ marginBottom: 20 }}
       />
       <Segmented
         options={FILTERS.map((f) => ({ label: f.label, value: f.value }))}
         value={filter}
         onChange={setFilter}
-        style={{ width: "100%", marginBottom: 20 }}
+        style={{ marginBottom: 32 }}
         aria-label="Filtrer par type"
       />
 
       {data && <SourceNotices results={data} onRetry={() => refetch()} />}
-      {isFetching && <Skeleton active avatar={false} paragraph={{ rows: 3 }} />}
+      {isFetching && <PosterSkeleton />}
       {enabled && data && !isFetching && groups.length === 0 && (
-        <Empty description={`Aucun résultat pour « {q} ».`} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description={`Aucun résultat pour « ${q} ».`} image={Empty.PRESENTED_IMAGE_SIMPLE} />
       )}
-      {!enabled && <Text type="secondary">Tape au moins deux lettres.</Text>}
+      {!enabled && <Text type="secondary">Tape au moins deux lettres pour lancer la recherche.</Text>}
 
       {groups.map((g) => (
-        <Card
-          key={g.kind}
-          title={
-            <Space>
-              {GROUP_TITLE[g.kind]}
-              <Text type="secondary">({g.items.length})</Text>
-            </Space>
-          }
-          style={{ marginBottom: 16 }}
-        >
-          <List
-            grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
-            dataSource={g.items}
-            renderItem={(item) => <MediaCard key={`${item.source}:${item.kind}:${item.id}`} item={item} />}
-          />
-        </Card>
+        <Rail key={g.kind} title={`${GROUP_TITLE[g.kind]} (${g.items.length})`}>
+          <PosterGrid items={g.items} />
+        </Rail>
       ))}
     </div>
   );

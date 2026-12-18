@@ -1,11 +1,12 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
-import { Tabs, Button, Tag, Space, Spin, Alert, Typography, Modal, message } from "antd";
+import { Tabs, Button, Space, Spin, Alert, Typography, Modal, message } from "antd";
 import type { StreamSource } from "../plugins/types";
 import type { MediaKind } from "../media/types";
 import type Hls from "hls.js";
 import { Icon } from "./Icon";
 import { downloadMedia } from "../api/download";
 import { openExternal } from "./ExternalLink";
+import { isTauri } from "../lib/platform";
 
 const { Text } = Typography;
 
@@ -13,7 +14,9 @@ const SOURCE_LABELS: Record<string, string> = {
   movySx: "movy.sx",
   animeSama: "anime-sama.tv",
   frenchStream: "french-stream.net",
+  vidy: "vidy.st",
 };
+
 
 const DETAIL_PATHS: Record<string, (id: string, kind: MediaKind) => string> = {
   movySx: (id, kind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
@@ -36,6 +39,8 @@ interface StreamSourcesProps {
   isLoading?: boolean;
   error?: Error | null;
   plugins?: PluginInfo[];
+  /** When set, embeddable (iframe) streams are handed to this instead of opening the modal. */
+  onPlayEmbed?: (stream: StreamSource, sourceName: string) => void;
 }
 
 export function StreamSources({
@@ -47,13 +52,15 @@ export function StreamSources({
   isLoading = false,
   error = null,
   plugins,
+  onPlayEmbed,
 }: StreamSourcesProps) {
   const [activeSource, setActiveSource] = useState<string>("");
   const [playingStream, setPlayingStream] = useState<{ stream: StreamSource; sourceName: string } | null>(null);
 
   const handlePlay = useCallback((stream: StreamSource, sourceName: string) => {
-    setPlayingStream({ stream, sourceName });
-  }, []);
+    if (stream.type === "iframe" && onPlayEmbed) onPlayEmbed(stream, sourceName);
+    else setPlayingStream({ stream, sourceName });
+  }, [onPlayEmbed]);
 
   const handleDownload = useCallback(async (stream: StreamSource, sourceName: string) => {
     try {
@@ -102,10 +109,6 @@ export function StreamSources({
 
   const renderStreamItem = (stream: StreamSource, sourceName: string) => (
     <Space key={stream.url} style={{ width: "100%", alignItems: "center" }} wrap>
-      <Tag color={stream.type === "hls" ? "blue" : stream.type === "mp4" ? "green" : "purple"}>
-        {stream.quality}
-      </Tag>
-      <Tag color="gray">{stream.type.toUpperCase()}</Tag>
       <Button
         type="primary"
         onClick={() => handlePlay(stream, sourceName)}
@@ -113,12 +116,15 @@ export function StreamSources({
       >
         Lire {stream.quality}
       </Button>
-      <Button
-        onClick={() => handleDownload(stream, sourceName)}
-        icon={<Icon name="download" />}
-      >
-        Télécharger {stream.quality}
-      </Button>
+      <span className="fine">{stream.type === "iframe" ? "Lecteur intégré" : stream.type.toUpperCase()}</span>
+      {stream.type !== "iframe" && (
+        <Button
+          onClick={() => handleDownload(stream, sourceName)}
+          icon={<Icon name="download" />}
+        >
+          Télécharger {stream.quality}
+        </Button>
+      )}
       {stream.error && (
         <Alert
           message={stream.error.message}
@@ -187,6 +193,17 @@ export function StreamSources({
   }
 
   if (sourceKeys.length === 0) {
+    if (!isTauri()) {
+      return (
+        <Alert
+          message="Sources de scraping indisponibles dans le navigateur"
+          description="Les sources movy.sx, anime-sama.tv et french-stream.net nécessitent l'application Tauri (bypass CORS). Installe l'app desktop ou utilise la source Vidy (iframe)."
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      );
+    }
     return <Text type="secondary" style={{ textAlign: "center", padding: 32 }}>Aucun flux trouvé</Text>;
   }
 
@@ -206,7 +223,7 @@ export function StreamSources({
         width={800}
         footer={null}
         centered
-        destroyOnClose
+        destroyOnHidden
       >
         {playingStream && <VideoPlayer stream={playingStream.stream} />}
       </Modal>
@@ -216,10 +233,13 @@ export function StreamSources({
 
 function VideoPlayer({ stream }: { stream: StreamSource }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   useEffect(() => {
+    if (stream.type === "iframe") return;
+
     const video = videoRef.current;
     if (!video) return;
 
@@ -272,6 +292,20 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
       }
     };
   }, [stream.url, stream.type, stream.headers, stream.referrer]);
+
+  if (stream.type === "iframe") {
+    return (
+      <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", position: "relative" }}>
+        <iframe
+          ref={iframeRef}
+          src={stream.url}
+          allow="encrypted-media; autoplay *; fullscreen *"
+          allowFullScreen
+          style={{ width: "100%", height: "100%", border: "none" }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", position: "relative" }}>

@@ -27,7 +27,9 @@ async fn setup_test_db() -> (SqlitePool, TempDir) {
             quality TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
-            UNIQUE(source, kind, media_id, quality)
+            format TEXT NOT NULL DEFAULT 'file',
+            season INTEGER,
+            episode INTEGER
         );
         "#,
     )
@@ -56,6 +58,7 @@ async fn test_resume_partial_download() {
     let id = state.0.start(
         "http://example.com/video.mp4".to_string(),
         dest.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -63,6 +66,9 @@ async fn test_resume_partial_download() {
         "123".to_string(),
         "Test Video".to_string(),
         Some("1080p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     let downloads = state.0.list_downloads().await.unwrap();
@@ -86,6 +92,7 @@ async fn test_pause_resume_cancel_state_transitions() {
     let id = state.0.start(
         "http://example.com/video.mp4".to_string(),
         dest.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -93,6 +100,9 @@ async fn test_pause_resume_cancel_state_transitions() {
         "123".to_string(),
         "Test Video".to_string(),
         Some("1080p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     state.0.pause(id).await.unwrap();
@@ -124,6 +134,7 @@ async fn test_download_persistence_after_cancel() {
     let id = state.0.start(
         "http://example.com/video.mp4".to_string(),
         dest.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -131,6 +142,9 @@ async fn test_download_persistence_after_cancel() {
         "123".to_string(),
         "Test Video".to_string(),
         Some("1080p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     state.0.cancel(id).await.unwrap();
@@ -163,6 +177,7 @@ async fn test_multiple_downloads_independent_state() {
     let id1 = state.0.start(
         "http://example.com/video1.mp4".to_string(),
         dest1.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -170,11 +185,15 @@ async fn test_multiple_downloads_independent_state() {
         "123".to_string(),
         "Test Video 1".to_string(),
         Some("1080p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     let id2 = state.0.start(
         "http://example.com/video2.mp4".to_string(),
         dest2.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -182,6 +201,9 @@ async fn test_multiple_downloads_independent_state() {
         "456".to_string(),
         "Test Video 2".to_string(),
         Some("720p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     state.0.pause(id1).await.unwrap();
@@ -214,6 +236,7 @@ async fn test_resume_with_existing_partial_file() {
     let id = state.0.start(
         "http://example.com/video.mp4".to_string(),
         dest.clone(),
+        movyx_lib::download::DownloadFormat::File,
         None,
         None,
         "test".to_string(),
@@ -221,6 +244,9 @@ async fn test_resume_with_existing_partial_file() {
         "789".to_string(),
         "Resume Test".to_string(),
         Some("1080p".to_string()),
+        None,
+        None,
+            None,
     ).await.unwrap();
     
     let downloads = state.0.list_downloads().await.unwrap();

@@ -1,6 +1,5 @@
-import { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { load } from "@tauri-apps/plugin-store";
+import { useQuery } from "@tanstack/react-query";
+import { isTauri } from "./platform";
 
 export interface PluginConfig {
   enabled: boolean;
@@ -16,43 +15,59 @@ export interface Settings {
   plugins: Record<string, PluginConfig>;
 }
 
-export const DEFAULT_SETTINGS: Settings = {
-  tmdbKey: "",
-  rawgKey: "",
-  footballKey: "",
-  region: "FR",
+const ENV_DEFAULTS: Settings = {
+  tmdbKey: import.meta.env.VITE_TMDB_KEY ?? "",
+  rawgKey: import.meta.env.VITE_RAWG_KEY ?? "",
+  footballKey: import.meta.env.VITE_FOOTBALL_KEY ?? "",
+  region: import.meta.env.VITE_DEFAULT_REGION ?? "FR",
   plugins: {},
 };
 
 const FILE = "settings.json";
 const KEY = "settings";
+const WEB_STORAGE_KEY = "movyx-settings";
 
-async function store() {
+
+async function tauriStore() {
+  const { load } = await import("@tauri-apps/plugin-store");
   return load(FILE, { autoSave: false, defaults: {} });
 }
 
-export async function loadSettings(): Promise<Settings> {
-  const s = await store();
+async function loadSettingsTauri(): Promise<Settings> {
+  const s = await tauriStore();
   const saved = (await s.get<Partial<Settings>>(KEY)) ?? {};
-  return { ...DEFAULT_SETTINGS, ...saved, plugins: { ...DEFAULT_SETTINGS.plugins, ...saved.plugins } };
+  // Env vars take precedence over saved settings for API keys
+  return { 
+    ...saved, 
+    ...ENV_DEFAULTS, 
+    plugins: { ...ENV_DEFAULTS.plugins, ...saved.plugins } 
+  };
 }
 
-export async function saveSettings(settings: Settings): Promise<void> {
-  const s = await store();
-  await s.set(KEY, settings);
-  await s.save();
+function loadSettingsWeb(): Promise<Settings> {
+  try {
+    const saved = localStorage.getItem(WEB_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<Settings>;
+      // Env vars take precedence over saved settings for API keys
+      return Promise.resolve({ 
+        ...parsed, 
+        ...ENV_DEFAULTS, 
+        plugins: { ...ENV_DEFAULTS.plugins, ...parsed.plugins } 
+      });
+    }
+  } catch {}
+  return Promise.resolve(ENV_DEFAULTS);
+}
+
+export async function loadSettings(): Promise<Settings> {
+  if (isTauri()) {
+    return loadSettingsTauri();
+  }
+  return loadSettingsWeb();
 }
 
 export function useSettings() {
-  const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["settings"], queryFn: loadSettings, staleTime: Infinity });
-  const save = useCallback(
-    async (next: Settings) => {
-      await saveSettings(next);
-      qc.setQueryData(["settings"], next);
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "settings" });
-    },
-    [qc],
-  );
-  return { settings: data, save };
+  return { settings: data };
 }

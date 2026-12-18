@@ -28,7 +28,9 @@ async fn setup_test_db() -> (SqlitePool, TempDir) {
             quality TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
-            UNIQUE(source, kind, media_id, quality)
+            format TEXT NOT NULL DEFAULT 'file',
+            season INTEGER,
+            episode INTEGER
         );
         "#,
     )

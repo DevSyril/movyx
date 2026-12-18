@@ -4,6 +4,7 @@ import { renderAt } from "../test/render";
 
 vi.mock("../nights/repo", () => ({
   listNights: vi.fn(async () => [] as unknown[]),
+  listNightSummaries: vi.fn(async () => [] as unknown[]),
   createNight: vi.fn(async (_: { title: string; startsAt: string; notes: string }) => 5),
 }));
 

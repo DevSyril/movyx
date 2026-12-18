@@ -2,78 +2,82 @@ import React from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Card, List, Typography, Space, Empty, Skeleton, message } from "antd";
+import { message } from "antd";
 import { useSettings } from "../lib/settings";
 import { trendingTmdb, upcomingTmdb } from "../media/tmdb";
 import { trendingAnilist } from "../media/anilist";
 import { listNights } from "../nights/repo";
-import { listWatchlist, type WatchEntry } from "../watchlist/repo";
+import { listWatchlist } from "../watchlist/repo";
 import { listFollowed } from "../football/repo";
 import { isFinished, teamMatches, type Match } from "../football/footballData";
 import { MatchRow } from "../football/MatchList";
 import { formatNightDate } from "../nights/format";
 import { formatProgress } from "../watchlist/progress";
 import { errorKind } from "../lib/http";
-import type { MediaItem, Source } from "../media/types";
-import { MediaCard } from "../components/MediaCard";
+import { KIND_LABEL, type MediaItem, type Source } from "../media/types";
+import { titlePath } from "../components/MediaCard";
+import { Rail, PosterTrack, PosterSkeleton } from "../components/Rail";
+import { Icon } from "../components/Icon";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
 
-const { Text } = Typography;
-
-function Section({ title, action, children, extra }: { title: string; action?: ReactNode; children: ReactNode; extra?: ReactNode }) {
-  return (
-    <Card title={title} extra={extra ? <Space>{action}{extra}</Space> : action} style={{ marginBottom: 16 }}>
-      {children}
-    </Card>
-  );
-}
-
-function MediaRow({ source, needsKey, query }: { source: Source; needsKey: boolean; query: { data?: MediaItem[]; error: unknown; isLoading: boolean; refetch: () => unknown } }) {
-  if (needsKey) return <KeyMissing source={source} />;
-  if (query.error) {
+function MediaRail({ title, source, needsKey, query, action }: {
+  title: string;
+  source: Source;
+  needsKey: boolean;
+  query: { data?: MediaItem[]; error: unknown; isLoading: boolean; refetch: () => unknown };
+  action?: ReactNode;
+}) {
+  let body: ReactNode;
+  if (needsKey) body = <KeyMissing source={source} />;
+  else if (query.error) {
     const k = errorKind(query.error);
-    return k === "invalid-key" ? <KeyMissing source={source} invalid /> : <SourceError kind={k} onRetry={() => query.refetch()} />;
+    body = k === "invalid-key" ? <KeyMissing source={source} invalid /> : <SourceError kind={k} onRetry={() => query.refetch()} />;
+  } else if (query.isLoading) body = <PosterSkeleton />;
+  else body = <PosterTrack items={query.data ?? []} />;
+  return <Rail title={title} action={action}>{body}</Rail>;
+}
+
+function Billboard({ item }: { item?: MediaItem }) {
+  const navigate = useNavigate();
+  if (!item) {
+    return (
+      <section className="hero hero--empty">
+        <div className="hero__body">
+          <h1 className="hero__title">Ce soir, on regarde quoi ?</h1>
+          <p className="hero__overview">Films, séries, animes et soirées entre amis, au même endroit.</p>
+          <div className="hero__actions">
+            <button type="button" className="cta cta--primary" onClick={() => navigate("/browse")}>Explorer le catalogue</button>
+          </div>
+        </div>
+      </section>
+    );
   }
-  if (query.isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 2 }} />;
+  const path = titlePath(item);
   return (
-    <List
-      grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
-      dataSource={query.data ?? []}
-      renderItem={(item) => <MediaCard key={`${item.source}:${item.kind}:${item.id}`} item={item} />}
-    />
-  );
-}
-
-function WatchingRow({ items, isLoading }: { items: WatchEntry[]; isLoading: boolean }) {
-  if (isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 2 }} />;
-  return (
-    <List
-      grid={{ xs: 1, sm: 2, md: 3, lg: 4, xl: 5 }}
-      dataSource={items}
-      renderItem={(item) => (
-        <MediaCard
-          key={`${item.source}:${item.kind}:${item.id}`}
-          item={item}
-          meta={item.kind === "movie" || item.kind === "game" ? undefined : `Épisode ${formatProgress(item.progress, item.total)}`}
-        />
-      )}
-    />
-  );
-}
-
-function MatchRowWrapper({ matches, isLoading }: { matches: Match[]; isLoading: boolean }) {
-  if (isLoading) return <Skeleton active avatar={false} paragraph={{ rows: 3 }} />;
-  return (
-    <List
-      dataSource={matches}
-      renderItem={(match) => <MatchRow key={match.id} m={match} />}
-    />
+    <section className="hero" aria-label="À la une">
+      <img className="hero__img" src={item.backdrop} alt="" />
+      <div className="hero__body">
+        <h1 className="hero__title">{item.title}</h1>
+        <div className="hero__meta">
+          <span>{KIND_LABEL[item.kind]}</span>
+          {item.year && <span>{item.year}</span>}
+        </div>
+        {item.overview && <p className="hero__overview">{item.overview}</p>}
+        <div className="hero__actions">
+          <button type="button" className="cta cta--primary" onClick={() => navigate(`${path}?tab=sources`)}>
+            <Icon name="play" size={20} /> Regarder
+          </button>
+          <button type="button" className="cta cta--ghost" onClick={() => navigate(path)}>
+            Plus d'infos
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function HomePage() {
   const { settings } = useSettings();
-  const navigate = useNavigate();
   const tmdbKey = settings?.tmdbKey ?? "";
   const footballKey = settings?.footballKey ?? "";
 
@@ -103,64 +107,56 @@ export function HomePage() {
   const shownRef = React.useRef(false);
   if (noKeys && !shownRef.current) {
     shownRef.current = true;
-    message.info("Bienvenue ! Ajoute tes clés gratuites dans les Réglages pour les films, séries, jeux et le foot.", 8);
+    message.info("Bienvenue ! Ajoute tes clés gratuites dans le fichier .env pour les films, séries, jeux et le foot.", 8);
   }
 
+  const featured = [...(trending.data ?? []), ...(anime.data ?? [])].find((i) => i.backdrop);
+  const watchingItems = watching.data ?? [];
+
   return (
-    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
-      <h1>Ce soir, on regarde quoi ?</h1>
+    <div>
+      <Billboard item={featured} />
 
-      <Section
-        title="Prochaine soirée"
-        action={<Link to="/nights">Toutes les soirées</Link>}
-      >
-        {next ? (
-          <Card
-            style={{ borderColor: "var(--accent)" }}
-            onClick={() => navigate(`/nights/${next.id}`)}
-            cover={<strong>{next.title}</strong>}
-          >
-            <Text type="secondary" style={{ textTransform: "capitalize" }}>
-              {formatNightDate(next.startsAt)}
-            </Text>
-          </Card>
-        ) : (
-          <Empty
-            description={
-              <>
-                Aucune soirée prévue. <Link to="/nights" style={{ color: "var(--accent)" }}>En organiser une</Link>
-              </>
-            }
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-          />
-        )}
-      </Section>
-
-      {(watching.data?.length ?? 0) > 0 && (
-        <Section title="En cours">
-          <WatchingRow items={watching.data!} isLoading={watching.isLoading} />
-        </Section>
+      {next && (
+        <Rail title="Prochaine soirée" action={<Link to="/nights" className="rail__more">Toutes les soirées</Link>}>
+          <Link to={`/nights/${next.id}`} className="night-strip">
+            <span className="night-strip__title">{next.title}</span>
+            <span className="night-strip__date">{formatNightDate(next.startsAt)}</span>
+          </Link>
+        </Rail>
       )}
 
-      <Section title="Tendances films & séries">
-        <MediaRow source="tmdb" needsKey={!!settings && !tmdbKey} query={trending} />
-      </Section>
+      {watchingItems.length > 0 && (
+        <Rail title="Reprendre">
+          <PosterTrack
+            items={watchingItems}
+            metaFor={(i) => {
+              const e = watchingItems.find((w) => w.source === i.source && w.kind === i.kind && w.id === i.id)!;
+              return e.kind === "movie" || e.kind === "game" ? undefined : `Épisode ${formatProgress(e.progress, e.total)}`;
+            }}
+            progressFor={(i) => {
+              const e = watchingItems.find((w) => w.source === i.source && w.kind === i.kind && w.id === i.id)!;
+              return e.total ? e.progress / e.total : undefined;
+            }}
+          />
+        </Rail>
+      )}
 
-      <Section title="Sorties de la semaine">
-        <MediaRow source="tmdb" needsKey={!!settings && !tmdbKey} query={upcoming} />
-      </Section>
-
-      <Section title="Animes du moment">
-        <MediaRow source="anilist" needsKey={false} query={anime} />
-      </Section>
+      <MediaRail title="Tendances films & séries" source="tmdb" needsKey={!!settings && !tmdbKey} query={trending} />
+      <MediaRail title="Sorties de la semaine" source="tmdb" needsKey={!!settings && !tmdbKey} query={upcoming} />
+      <MediaRail title="Animes du moment" source="anilist" needsKey={false} query={anime} />
 
       {footballKey && (teams.data?.length ?? 0) > 0 && (
-        <Section title="Prochains matchs" action={<Link to="/football">Foot</Link>}>
-          <MatchRowWrapper matches={nextMatches} isLoading={matchQueries.some((q) => q.isLoading)} />
-        </Section>
+        <Rail title="Prochains matchs" action={<Link to="/football" className="rail__more">Tout le foot</Link>}>
+          <div className="matches">
+            {matchQueries.some((q) => q.isLoading)
+              ? <div className="skeleton-poster" style={{ aspectRatio: "6 / 1" }} />
+              : nextMatches.map((m) => <MatchRow key={m.id} m={m} />)}
+          </div>
+        </Rail>
       )}
 
-      {tmdbKey && <Text type="secondary">Données fournies par TMDB. Animes : AniList.</Text>}
+      <p className="fine">Données fournies par TMDB et AniList.</p>
     </div>
   );
 }

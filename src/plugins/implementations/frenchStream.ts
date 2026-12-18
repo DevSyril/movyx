@@ -105,6 +105,7 @@ export const frenchStream: ScraperPlugin = {
   name: 'french-stream.net',
   baseUrl: 'https://french-stream.net',
   supports: ['movie', 'tv'],
+  tauriOnly: true,
   search: async (q: string, _opts: SearchOpts): Promise<MediaItem[]> => {
     try {
       const searchUrl = `/search/${encodeURIComponent(q)}`;

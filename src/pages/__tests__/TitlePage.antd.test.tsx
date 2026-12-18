@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { renderAt } from "../../test/render";
 
 vi.mock("../../media/tmdb", () => ({
@@ -62,32 +61,9 @@ describe("TitlePage (Ant Design) - with keys", () => {
     expect(screen.getByRole("button", { name: /bande-annonce/i })).toBeInTheDocument();
   });
 
-  it("renders providers with Ant Design Button/List", async function() {
-    const user = userEvent.setup();
+  it("no longer shows the 'Où regarder' / 'Sources' tabs", async function() {
     await setupTitlePage();
-    
-    // Click on "Où regarder" tab
-    const whereTab = screen.getByRole("tab", { name: /où regarder/i });
-    await user.click(whereTab);
-    
-    expect(await screen.findByText(/abonnement/i)).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /netflix/i })).toBeInTheDocument();
-  });
-
-  it("renders external links with Ant Design Button ghost", async function() {
-    const user = userEvent.setup();
-    await setupTitlePage();
-    
-    // Click on "Où regarder" tab
-    const whereTab = screen.getByRole("tab", { name: /où regarder/i });
-    await user.click(whereTab);
-    
-    expect(await screen.findByRole("link", { name: /imdb/i })).toBeInTheDocument();
-  });
-
-  it("renders Sources tab", async function() {
-    await setupTitlePage();
-    expect(screen.getByRole("tab", { name: /sources/i })).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 });
 

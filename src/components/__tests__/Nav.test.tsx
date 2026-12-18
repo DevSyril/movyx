@@ -3,18 +3,24 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { Nav } from "../Nav";
 
-function renderWithRouter(ui: React.ReactElement) {
-  return render(<MemoryRouter>{ui}</MemoryRouter>);
-}
-
 describe("Nav", () => {
-  it("renders all 6 menu items with correct routes", () => {
-    renderWithRouter(<Nav />);
-    expect(screen.getByRole("menuitem", { name: /accueil/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /recherche/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /watchlist/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /soirées/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /foot/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /réglages/i })).toBeInTheDocument();
+  it("renders the top-bar sections as links with their routes", () => {
+    render(<MemoryRouter><Nav /></MemoryRouter>);
+    const expected: [RegExp, string][] = [
+      [/accueil/i, "/"],
+      [/explorer/i, "/browse"],
+      [/watchlist/i, "/watchlist"],
+      [/soirées/i, "/nights"],
+      [/foot/i, "/football"],
+      [/téléchargements/i, "/downloads"],
+    ];
+    for (const [name, href] of expected) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+  });
+
+  it("marks the current page", () => {
+    render(<MemoryRouter initialEntries={["/watchlist"]}><Nav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /watchlist/i })).toHaveAttribute("aria-current", "page");
   });
 });

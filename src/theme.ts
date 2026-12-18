@@ -1,21 +1,51 @@
+import { theme as antdTheme, type ThemeConfig } from 'antd';
 import { tokens } from './theme/tokens';
 
-export const theme = {
+export const theme: ThemeConfig = {
+  algorithm: antdTheme.darkAlgorithm,
   token: {
     colorPrimary: tokens.colorPrimary,
+    colorInfo: tokens.colorPrimary,
+    colorLink: '#ffffff',
+    colorLinkHover: tokens.colorTextSecondary,
     colorBgBase: tokens.colorBgBase,
+    colorBgLayout: tokens.colorBgBase,
     colorBgContainer: tokens.colorBgContainer,
     colorBgElevated: tokens.colorBgElevated,
     colorBorder: tokens.colorBorder,
+    colorBorderSecondary: '#1f1f1f',
     colorText: tokens.colorText,
     colorTextSecondary: tokens.colorTextSecondary,
     borderRadius: tokens.borderRadius,
     fontFamily: tokens.fontFamily,
+    fontSize: 15,
+    wireframe: false,
+    boxShadow: 'none',
+    boxShadowSecondary: '0 12px 32px rgba(0,0,0,.6)',
   },
   components: {
-    Button: { controlHeight: 44 },
-    Input: { controlHeight: 44 },
+    Button: {
+      controlHeight: 44,
+      fontWeight: 500,
+      primaryShadow: 'none',
+      defaultShadow: 'none',
+      dangerShadow: 'none',
+      defaultBg: 'rgba(255,255,255,.1)',
+      defaultBorderColor: 'transparent',
+      defaultHoverBg: 'rgba(255,255,255,.18)',
+      defaultHoverBorderColor: 'transparent',
+      defaultHoverColor: '#ffffff',
+    },
+    Input: { controlHeight: 44, activeShadow: 'none' },
     Select: { controlHeight: 44 },
-    Card: { padding: 16 },
+    DatePicker: { controlHeight: 44 },
+    InputNumber: { controlHeight: 44 },
+    Card: { paddingLG: 20, headerFontSize: 18, colorBgContainer: '#141414', colorBorderSecondary: 'transparent' },
+    Tabs: { itemColor: '#a3a3a3', itemSelectedColor: '#ffffff', itemHoverColor: '#ffffff', inkBarColor: '#ffffff', titleFontSize: 16 },
+    Segmented: { itemSelectedBg: '#ffffff', itemSelectedColor: '#000000', trackBg: 'rgba(255,255,255,.08)' },
+    Table: { headerBg: 'transparent', headerColor: '#a3a3a3', rowHoverBg: 'rgba(255,255,255,.04)', borderColor: '#1f1f1f' },
+    Drawer: { colorBgElevated: '#000000' },
+    Modal: { contentBg: '#141414', headerBg: '#141414' },
+    Tag: { defaultBg: 'rgba(255,255,255,.08)', defaultColor: '#ffffff' },
   },
-} as const;
+};

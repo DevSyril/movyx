@@ -208,7 +208,7 @@ export function FootballPage() {
 
   if (settings && !settings.footballKey) {
     return (
-      <div style={{ maxWidth: 860, margin: "0 auto", padding: 24 }}>
+      <div className="page page--narrow">
         <h1>Foot</h1>
         <KeyMissing source="football" />
       </div>
@@ -217,7 +217,7 @@ export function FootballPage() {
   const key = settings?.footballKey ?? "";
 
   return (
-    <div style={{ maxWidth: 860, margin: "0 auto" }}>
+    <div className="page page--narrow">
       <h1>Foot</h1>
       {teamsLoading ? (
         <Skeleton active avatar={false} paragraph={{ rows: 3 }} />

@@ -1,7 +1,9 @@
+pub mod hls;
 pub mod manager;
+pub mod media_protocol;
 pub mod progress;
 pub use manager::DownloadManager;
-pub use progress::{Download, DownloadId, DownloadStatus, ProgressEvent};
+pub use progress::{Download, DownloadFormat, DownloadId, DownloadStatus, ProgressEvent};
 
 use sqlx::SqlitePool;
 use tauri::{AppHandle, State, Wry};
@@ -16,6 +18,7 @@ pub type ConcreteDownloadState = DownloadState;
 use std::sync::Arc;
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn download_media(
     url: String,
     dest: String,
@@ -26,8 +29,16 @@ pub async fn download_media(
     media_id: String,
     title: String,
     quality: Option<String>,
+    format: Option<String>,
+    season: Option<i64>,
+    episode: Option<i64>,
+    max_height: Option<u32>,
     state: State<'_, ConcreteDownloadState>,
 ) -> Result<DownloadId, String> {
+    // HLS when the caller says so, or when the URL plainly is a playlist.
+    let is_hls = format.as_deref() == Some("hls")
+        || reqwest::Url::parse(&url).map(|u| u.path().ends_with(".m3u8")).unwrap_or(false);
+    let format = if is_hls { DownloadFormat::Hls } else { DownloadFormat::File };
     let headers = headers.map(|h| {
         let mut header_map = reqwest::header::HeaderMap::new();
         if let Some(obj) = h.as_object() {
@@ -46,7 +57,7 @@ pub async fn download_media(
         Ok::<_, String>(header_map)
     }).transpose()?;
 
-    state.0.start(url, std::path::PathBuf::from(dest), headers, referrer, source, kind, media_id, title, quality)
+    state.0.start(url, std::path::PathBuf::from(dest), format, headers, referrer, source, kind, media_id, title, quality, season, episode, max_height)
         .await
         .map_err(|e| e.to_string())
 }
@@ -73,6 +84,15 @@ pub async fn cancel_download(
     state: State<'_, ConcreteDownloadState>,
 ) -> Result<(), String> {
     state.0.cancel(id).await.map_err(|e| e.to_string())
+}
+
+/// Returns the deleted download's media as `[kind, media_id]`, if it existed.
+#[tauri::command]
+pub async fn delete_download(
+    id: DownloadId,
+    state: State<'_, ConcreteDownloadState>,
+) -> Result<Option<(String, String)>, String> {
+    state.0.delete(id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

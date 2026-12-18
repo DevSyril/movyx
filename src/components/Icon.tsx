@@ -16,7 +16,10 @@ const paths = {
   download: "M12 5v14M9 19h6M9 16l3 3 3-3",
   pause: "M6 4h4v16H6zM14 4h4v16h-4z",
   close: "M18 6L6 18M6 6l12 12",
+  "chevron-left": "M15 6l-6 6 6 6",
+  "chevron-right": "M9 6l6 6-6 6",
   folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
+  compass: "M12 3a9 9 0 0 0-9 9 9 9 0 0 0 9 9 9 9 0 0 0 9-9 9 9 0 0 0-9-9zm0 16a7 7 0 0 1-7-7 7 7 0 0 1 7-7 7 7 0 0 1 7 7 7 7 0 0 1-7 7zM12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83",
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -35,7 +38,7 @@ export function Icon({ name, size = 22, style }: { name: IconName; size?: number
       aria-hidden="true"
       style={style}
     >
-      <path d={paths[name]} />
+      <path d={paths[name]} fill={name === "play" ? "currentColor" : undefined} />
     </svg>
   );
 }

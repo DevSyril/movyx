@@ -1,12 +1,15 @@
-use crate::download::progress::{Download, DownloadId, DownloadStatus, ProgressEvent};
+use crate::download::hls::{self, Playlist};
+use crate::download::progress::{Download, DownloadFormat, DownloadId, DownloadStatus, ProgressEvent};
 use dashmap::DashMap;
 use reqwest::Client;
 use sha2::{Digest, Sha256};
 use sqlx::{Row, SqlitePool};
+use futures::StreamExt;
+use reqwest::Url;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
@@ -21,6 +24,8 @@ struct SharedState {
     paused: bool,
     last_progress_time: Instant,
     last_progress_bytes: u64,
+    /// A `run` loop is alive; resuming must then only lift the pause flag.
+    running: bool,
 }
 
 #[derive(Debug)]
@@ -28,6 +33,9 @@ struct DownloadTask {
     id: DownloadId,
     url: String,
     dest: PathBuf,
+    format: DownloadFormat,
+    /// HLS: tallest picture wanted (None = best).
+    max_height: Option<u32>,
     headers: Option<reqwest::header::HeaderMap>,
     referrer: Option<String>,
     client: Client,
@@ -41,6 +49,8 @@ impl DownloadTask {
         id: DownloadId,
         url: String,
         dest: PathBuf,
+        format: DownloadFormat,
+        max_height: Option<u32>,
         headers: Option<reqwest::header::HeaderMap>,
         referrer: Option<String>,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
@@ -52,6 +62,8 @@ impl DownloadTask {
             id,
             url,
             dest,
+            format,
+            max_height,
             headers,
             referrer,
             client,
@@ -63,6 +75,7 @@ impl DownloadTask {
                 paused: false,
                 last_progress_time: Instant::now(),
                 last_progress_bytes: 0,
+                running: false,
             })),
             start_time: Instant::now(),
             flush_threshold: 8192,
@@ -76,15 +89,130 @@ impl DownloadTask {
         }
         self.emit_progress(app).await;
 
-        let mut request = self.client.get(&self.url);
-        
+        let finished = match self.format {
+            DownloadFormat::File => self.run_file(app, db).await?,
+            DownloadFormat::Hls => self.run_hls(app, db).await?,
+        };
+        if !finished {
+            return Ok(()); // cancelled
+        }
+
+        {
+            let mut state = self.state.lock().await;
+            state.status = DownloadStatus::Completed;
+        }
+        self.emit_progress(app).await;
+        self.update_db_completed(db).await?;
+
+        // Absent in tests (mock app): a missing notifier must not fail the download.
+        if app.try_state::<tauri_plugin_notification::Notification<R>>().is_some() {
+            app.notification()
+                .builder()
+                .title("Téléchargement terminé")
+                .body(format!("{} est disponible hors ligne", self.dest.file_stem().unwrap_or_default().to_string_lossy()))
+                .show()
+                .ok();
+        }
+        Ok(())
+    }
+
+    fn request(&self, url: &str) -> reqwest::RequestBuilder {
+        let mut request = self.client.get(url);
         if let Some(headers) = &self.headers {
             request = request.headers(headers.clone());
         }
         if let Some(referrer) = &self.referrer {
             request = request.header("Referer", referrer);
         }
+        request
+    }
 
+    /// Blocks while paused. Returns `false` once the download is cancelled.
+    async fn keep_going<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> bool {
+        loop {
+            let (cancelled, paused) = {
+                let state = self.state.lock().await;
+                (state.cancelled, state.paused)
+            };
+            if cancelled {
+                {
+                    let mut state = self.state.lock().await;
+                    state.status = DownloadStatus::Cancelled;
+                }
+                self.emit_progress(app).await;
+                self.update_db_cancelled(db).await.ok();
+                return false;
+            }
+            if !paused {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// HLS: fetch the playlist (resolving a master to its best variant), then
+    /// every segment/key/init into `<stem>.parts/`, then write the local
+    /// playlist at `dest`. Segments already on disk are skipped, so a resume
+    /// or a retry only fetches what is missing.
+    async fn run_hls<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+        let mut url = Url::parse(&self.url)?;
+        let mut media = None;
+        for _ in 0..3 {
+            let text = self.request(url.as_str()).send().await?.error_for_status()?.text().await?;
+            match hls::parse(&text, &url)? {
+                Playlist::Media(m) => {
+                    media = Some(m);
+                    break;
+                }
+                Playlist::Master(variants) => {
+                    url = hls::pick_variant(&variants, self.max_height).ok_or(hls::HlsError::NoVariant)?.url.clone();
+                }
+            }
+        }
+        let media = media.ok_or(hls::HlsError::NoVariant)?;
+
+        let parts_name = parts_dir_name(&self.dest);
+        let parts_dir = self.dest.with_file_name(&parts_name);
+        fs::create_dir_all(&parts_dir).await?;
+
+        let total = media.resources.len() as u64;
+        let mut done = 0u64;
+        let mut bytes = 0u64;
+        // Owned futures (no borrow of `self`), so the spawned task stays `Send`.
+        let jobs: Vec<_> = media
+            .resources
+            .iter()
+            .map(|r| fetch_resource(self.request(r.url.as_str()), parts_dir.join(&r.local_name)))
+            .collect();
+        let mut fetches = futures::stream::iter(jobs).buffer_unordered(4);
+
+        while let Some(result) = fetches.next().await {
+            bytes += result?;
+            done += 1;
+            {
+                let mut state = self.state.lock().await;
+                state.downloaded_bytes = bytes;
+                // Size is unknown upfront: extrapolate from the average so far.
+                state.total_bytes = Some(bytes / done * total);
+            }
+            self.emit_progress(app).await;
+            if !self.keep_going(app, db).await {
+                return Ok(false);
+            }
+        }
+        drop(fetches);
+
+        fs::write(&self.dest, media.render_local(&parts_name)).await?;
+        {
+            let mut state = self.state.lock().await;
+            state.total_bytes = Some(bytes);
+        }
+        Ok(true)
+    }
+
+    /// Direct file (MP4…): streamed to `dest`, resuming with a Range request.
+    async fn run_file<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+        let mut request = self.request(&self.url);
         let existing_size = if self.dest.exists() {
             fs::metadata(&self.dest).await?.len()
         } else {
@@ -119,41 +247,8 @@ impl DownloadTask {
         let mut buffer = Vec::new();
 
         while let Some(chunk_result) = futures::StreamExt::next(&mut stream).await {
-            let cancelled = {
-                let state = self.state.lock().await;
-                state.cancelled
-            };
-            if cancelled {
-                let mut state = self.state.lock().await;
-                state.status = DownloadStatus::Cancelled;
-                self.emit_progress(app).await;
-                self.update_db_cancelled(db).await.ok();
-                return Ok(());
-            }
-
-            let paused = {
-                let state = self.state.lock().await;
-                state.paused
-            };
-            while paused {
-                let cancelled = {
-                    let state = self.state.lock().await;
-                    state.cancelled
-                };
-                if cancelled {
-                    let mut state = self.state.lock().await;
-                    state.status = DownloadStatus::Cancelled;
-                    self.emit_progress(app).await;
-                    self.update_db_cancelled(db).await.ok();
-                    return Ok(());
-                }
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                
-                let paused = {
-                    let state = self.state.lock().await;
-                    state.paused
-                };
-                if !paused { break; }
+            if !self.keep_going(app, db).await {
+                return Ok(false);
             }
 
             let chunk = chunk_result?;
@@ -182,23 +277,7 @@ impl DownloadTask {
 
         file.shutdown().await?;
         drop(file);
-
-        {
-            let mut state = self.state.lock().await;
-            state.status = DownloadStatus::Completed;
-        }
-        self.emit_progress(app).await;
-
-        self.update_db_completed(db).await?;
-        
-        app.notification()
-            .builder()
-            .title("Download Complete")
-            .body(format!("{} downloaded successfully", self.dest.file_name().unwrap().to_string_lossy()))
-            .show()
-            .ok();
-
-        Ok(())
+        Ok(true)
     }
 
     async fn pause(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -208,14 +287,13 @@ impl DownloadTask {
         Ok(())
     }
 
-    async fn resume<R: tauri::Runtime>(&self, app: &AppHandle<R>, db: &SqlitePool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        {
-            let mut state = self.state.lock().await;
-            state.paused = false;
-            state.status = DownloadStatus::Downloading;
-        }
-        self.emit_progress(app).await;
-        self.run(app, db).await
+    /// Lifts the pause. Returns `true` when no `run` loop is alive (e.g. it
+    /// failed), so the caller must start a new one.
+    async fn resume(&self) -> bool {
+        let mut state = self.state.lock().await;
+        state.paused = false;
+        state.status = DownloadStatus::Downloading;
+        !state.running
     }
 
     async fn cancel(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -300,13 +378,62 @@ impl DownloadTask {
     }
 }
 
+/// Downloads one resource unless already on disk; returns its size.
+/// Written to `.part` then renamed, so a file present is a complete file.
+async fn fetch_resource(request: reqwest::RequestBuilder, path: PathBuf) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
+    if let Ok(meta) = fs::metadata(&path).await {
+        return Ok(meta.len());
+    }
+    let mut last_error = None;
+    for attempt in 0..3u64 {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_millis(500 * attempt)).await;
+        }
+        let Some(request) = request.try_clone() else { break };
+        match request.send().await.and_then(|r| r.error_for_status()) {
+            Ok(response) => match response.bytes().await {
+                Ok(body) => {
+                    let part = path.with_extension("part");
+                    fs::write(&part, &body).await?;
+                    fs::rename(&part, &path).await?;
+                    return Ok(body.len() as u64);
+                }
+                Err(e) => last_error = Some(e),
+            },
+            Err(e) => last_error = Some(e),
+        }
+    }
+    match last_error {
+        Some(e) => Err(Box::new(e)),
+        None => Err("requête impossible à rejouer".into()),
+    }
+}
+
+/// Removes a download's file and, for HLS, its parts folder. Missing files are fine.
+pub async fn remove_download_files(path: &Path, hls: bool) -> std::io::Result<()> {
+    let ignore_missing = |r: std::io::Result<()>| match r {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    };
+    ignore_missing(fs::remove_file(path).await)?;
+    ignore_missing(fs::remove_file(path.with_extension("part")).await)?;
+    if hls {
+        ignore_missing(fs::remove_dir_all(path.with_file_name(parts_dir_name(path))).await)?;
+    }
+    Ok(())
+}
+
+/// Folder next to an HLS playlist holding its segments: `Show.m3u8` → `Show.parts`.
+pub fn parts_dir_name(playlist: &Path) -> String {
+    format!("{}.parts", playlist.file_stem().unwrap_or_default().to_string_lossy())
+}
+
 pub struct DownloadManager<R: tauri::Runtime> {
     tasks: DashMap<DownloadId, Arc<DownloadTask>>,
     app: AppHandle<R>,
     db: SqlitePool,
     #[allow(dead_code)]
     download_dir: PathBuf,
-    next_id: Arc<Mutex<i64>>,
 }
 
 impl<R: tauri::Runtime> DownloadManager<R> {
@@ -316,14 +443,15 @@ impl<R: tauri::Runtime> DownloadManager<R> {
             app,
             db,
             download_dir,
-            next_id: Arc::new(Mutex::new(1)),
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn start(
         &self,
         url: String,
         dest: PathBuf,
+        format: DownloadFormat,
         headers: Option<reqwest::header::HeaderMap>,
         referrer: Option<String>,
         source: String,
@@ -331,59 +459,65 @@ impl<R: tauri::Runtime> DownloadManager<R> {
         media_id: String,
         title: String,
         quality: Option<String>,
+        season: Option<i64>,
+        episode: Option<i64>,
+        max_height: Option<u32>,
     ) -> Result<DownloadId, Box<dyn std::error::Error + Send + Sync>> {
-        let id = {
-            let mut next_id = self.next_id.lock().await;
-            let id = DownloadId::new(*next_id);
-            *next_id += 1;
-            id
-        };
-
-        let task = Arc::new(DownloadTask::new(id, url.clone(), dest.clone(), headers, referrer).await?);
-        self.tasks.insert(id, task.clone());
-
         let now = chrono::Utc::now().to_rfc3339();
-        sqlx::query(
-            "INSERT INTO downloads (source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, quality, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        // The row id is the download id: it stays valid across restarts.
+        let row = sqlx::query(
+            "INSERT INTO downloads (source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, quality, format, season, episode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(source)
         .bind(kind)
         .bind(media_id)
         .bind(title)
-        .bind(url)
+        .bind(url.clone())
         .bind(dest.to_string_lossy().to_string())
         .bind(0i64)
         .bind(0i64)
         .bind(DownloadStatus::Pending.to_string())
         .bind(quality.unwrap_or_default())
+        .bind(format.to_string())
+        .bind(season)
+        .bind(episode)
         .bind(now.clone())
         .bind(now)
         .execute(&self.db)
         .await?;
+        let id = DownloadId::new(row.last_insert_rowid());
 
+        let task = Arc::new(DownloadTask::new(id, url, dest, format, max_height, headers, referrer).await?);
+        self.tasks.insert(id, task.clone());
+        self.spawn_run(task);
+        Ok(id)
+    }
+
+    /// Runs a task in the background, recording a failure in the database.
+    fn spawn_run(&self, task: Arc<DownloadTask>) {
         let app = self.app.clone();
         let db = self.db.clone();
         tokio::spawn(async move {
-            if let Err(e) = task.run(&app, &db).await {
-                let mut state = task.state.lock().await;
-                state.status = DownloadStatus::Failed;
+            task.state.lock().await.running = true;
+            let result = task.run(&app, &db).await;
+            task.state.lock().await.running = false;
+            if let Err(e) = result {
+                {
+                    let mut state = task.state.lock().await;
+                    state.status = DownloadStatus::Failed;
+                }
                 task.emit_progress(&app).await;
-                
                 let now = chrono::Utc::now().to_rfc3339();
-                sqlx::query(
-                    "UPDATE downloads SET status = ?, error = ?, updated_at = ? WHERE id = ?"
-                )
-                .bind(DownloadStatus::Failed.to_string())
-                .bind(e.to_string())
-                .bind(now)
-                .bind(id.0)
-                .execute(&db)
-                .await
-                .ok();
+                sqlx::query("UPDATE downloads SET status = ?, error = ?, updated_at = ? WHERE id = ?")
+                    .bind(DownloadStatus::Failed.to_string())
+                    .bind(e.to_string())
+                    .bind(now)
+                    .bind(task.id.0)
+                    .execute(&db)
+                    .await
+                    .ok();
             }
         });
-
-        Ok(id)
     }
 
     pub async fn pause(&self, id: DownloadId) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -405,39 +539,18 @@ impl<R: tauri::Runtime> DownloadManager<R> {
     }
 
     pub async fn resume(&self, id: DownloadId) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        if let Some(task) = self.tasks.get(&id) {
-            let now = chrono::Utc::now().to_rfc3339();
-            sqlx::query(
-                "UPDATE downloads SET status = ?, updated_at = ? WHERE id = ?"
-            )
+        let Some(task) = self.tasks.get(&id).map(|t| t.clone()) else { return Ok(()) };
+        let now = chrono::Utc::now().to_rfc3339();
+        sqlx::query("UPDATE downloads SET status = ?, updated_at = ? WHERE id = ?")
             .bind(DownloadStatus::Downloading.to_string())
             .bind(now)
             .bind(id.0)
             .execute(&self.db)
             .await?;
-            
-            let app = self.app.clone();
-            let db = self.db.clone();
-            let task_clone = task.clone();
-            tokio::spawn(async move {
-                if let Err(e) = task_clone.resume(&app, &db).await {
-                    let mut state = task_clone.state.lock().await;
-                    state.status = DownloadStatus::Failed;
-                    task_clone.emit_progress(&app).await;
-                    
-                    let now = chrono::Utc::now().to_rfc3339();
-                    sqlx::query(
-                        "UPDATE downloads SET status = ?, error = ?, updated_at = ? WHERE id = ?"
-                    )
-                    .bind(DownloadStatus::Failed.to_string())
-                    .bind(e.to_string())
-                    .bind(now)
-                    .bind(id.0)
-                    .execute(&db)
-                    .await
-                    .ok();
-                }
-            });
+        if task.resume().await {
+            self.spawn_run(task);
+        } else {
+            task.emit_progress(&self.app).await;
         }
         Ok(())
     }
@@ -460,9 +573,37 @@ impl<R: tauri::Runtime> DownloadManager<R> {
         Ok(())
     }
 
+    /// Stops the download if running, then removes its files and its row.
+    /// Returns its media (kind, media id), so the caller can drop what only it used.
+    pub async fn delete(&self, id: DownloadId) -> Result<Option<(String, String)>, Box<dyn std::error::Error + Send + Sync>> {
+        if let Some((_, task)) = self.tasks.remove(&id) {
+            task.cancel().await?;
+            // Let the loop see the flag before its files go away.
+            for _ in 0..50 {
+                if !task.state.lock().await.running {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        }
+
+        let Some(row) = sqlx::query("SELECT kind, media_id, local_path, format FROM downloads WHERE id = ?")
+            .bind(id.0)
+            .fetch_optional(&self.db)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let path = PathBuf::from(row.get::<String, _>("local_path"));
+        remove_download_files(&path, row.get::<String, _>("format") == "hls").await?;
+
+        sqlx::query("DELETE FROM downloads WHERE id = ?").bind(id.0).execute(&self.db).await?;
+        Ok(Some((row.get("kind"), row.get("media_id"))))
+    }
+
     pub async fn list_downloads(&self) -> Result<Vec<Download>, Box<dyn std::error::Error + Send + Sync>> {
         let rows = sqlx::query(
-            "SELECT id, source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, error, quality, created_at, updated_at FROM downloads ORDER BY created_at DESC"
+            "SELECT id, source, kind, media_id, title, stream_url, local_path, total_bytes, downloaded_bytes, status, error, quality, format, season, episode, created_at, updated_at FROM downloads ORDER BY created_at DESC"
         )
         .fetch_all(&self.db)
         .await?;
@@ -494,6 +635,9 @@ impl<R: tauri::Runtime> DownloadManager<R> {
                 status,
                 error: row.get("error"),
                 quality: row.get("quality"),
+                format: if row.get::<String, _>("format") == "hls" { DownloadFormat::Hls } else { DownloadFormat::File },
+                season: row.get("season"),
+                episode: row.get("episode"),
                 created_at: row.get("created_at"),
                 updated_at: row.get("updated_at"),
             });
@@ -503,13 +647,24 @@ impl<R: tauri::Runtime> DownloadManager<R> {
     }
 
     pub async fn open_download_folder(&self, id: DownloadId) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        if let Some(task) = self.tasks.get(&id) {
-            let path = &task.dest;
-            if let Some(parent) = path.parent() {
-                tauri_plugin_opener::open_path(parent, None::<&str>)?;
-            }
+        if let Some((path, _)) = self.local_file(id).await?
+            && let Some(parent) = path.parent()
+        {
+            tauri_plugin_opener::open_path(parent, None::<&str>)?;
         }
         Ok(())
+    }
+
+    /// Local path and format of a completed download.
+    pub async fn local_file(&self, id: DownloadId) -> Result<Option<(PathBuf, DownloadFormat)>, Box<dyn std::error::Error + Send + Sync>> {
+        let row = sqlx::query("SELECT local_path, format FROM downloads WHERE id = ? AND status = 'completed'")
+            .bind(id.0)
+            .fetch_optional(&self.db)
+            .await?;
+        Ok(row.map(|r| {
+            let format = if r.get::<String, _>("format") == "hls" { DownloadFormat::Hls } else { DownloadFormat::File };
+            (PathBuf::from(r.get::<String, _>("local_path")), format)
+        }))
     }
 
     pub async fn compute_checksum(&self, path: &Path) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
