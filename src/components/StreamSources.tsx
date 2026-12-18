@@ -15,16 +15,11 @@ const SOURCE_LABELS: Record<string, string> = {
   frenchStream: "french-stream.net",
 };
 
-const DETAIL_PATHS: Record<string, (id: string, kind: MediaKind) => string> = {
-  movySx: (id, kind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
-  animeSama: (id, _kind) => `/anime/${id}`,
-  frenchStream: (id, kind) => `/${kind === 'tv' ? 'serie' : 'film'}/${id}`,
-};
-
 interface PluginInfo {
   id: string;
   name: string;
   baseUrl: string;
+  detailPath?: (id: string, kind: MediaKind) => string;
 }
 
 interface StreamSourcesProps {
@@ -146,9 +141,9 @@ export function StreamSources({
           <Text type="secondary" style={{ padding: 16, display: "block" }}>
             Aucun flux disponible pour cette source
           </Text>
-          {plugin && DETAIL_PATHS[key] && (
+          {plugin && plugin.detailPath && (
             <Button
-              onClick={() => openExternal(`${plugin.baseUrl}${DETAIL_PATHS[key](mediaId, mediaKind)}`)}
+              onClick={() => openExternal(`${plugin.baseUrl}${plugin.detailPath!(mediaId, mediaKind)}`)}
               icon={<Icon name="external" />}
             >
               Ouvrir dans le navigateur
