@@ -168,6 +168,7 @@ pub fn run() {
                 .ok_or("no window labelled main in tauri.conf.json")?;
             let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .on_navigation(guard::is_allowed_navigation)
+                .initialization_script_for_all_frames(include_str!("player_language.js"))
                 .initialization_script_for_all_frames(include_str!("player_capture.js"));
             #[cfg(desktop)]
             let window = window.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);

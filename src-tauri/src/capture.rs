@@ -13,6 +13,8 @@ use tauri::{AppHandle, Url};
 
 #[cfg(desktop)]
 const SCRIPT: &str = include_str!("capture.js");
+#[cfg(desktop)]
+const LANGUAGE_SCRIPT: &str = include_str!("player_language.js");
 const REPORT_HOST: &str = "capture.movyx.invalid";
 /// Pages that may be opened for capture.
 const ALLOWED_HOSTS: &[&str] = &["vidy.st", "www.vidy.st"];
@@ -24,20 +26,25 @@ pub struct CapturedStream {
     pub url: String,
     /// The CDN refuses requests without it (403).
     pub referrer: String,
+    /// vidy server it came from, which tells its language.
+    pub server: Option<String>,
 }
 
 pub fn is_allowed_page(url: &Url) -> bool {
     url.scheme() == "https" && url.host_str().is_some_and(|h| ALLOWED_HOSTS.contains(&h))
 }
 
-/// The playlist URL carried by a report navigation, if `url` is one.
-pub fn parse_report(url: &Url) -> Option<String> {
+/// The playlist URL and server carried by a report navigation, if `url` is one.
+pub fn parse_report(url: &Url) -> Option<(String, Option<String>)> {
     if url.host_str() != Some(REPORT_HOST) {
         return None;
     }
     let found = url.query_pairs().find(|(k, _)| k == "u")?.1.into_owned();
     let parsed = Url::parse(&found).ok()?;
-    (parsed.scheme() == "https" && parsed.path().to_ascii_lowercase().ends_with(".m3u8")).then_some(found)
+    (parsed.scheme() == "https" && parsed.path().to_ascii_lowercase().ends_with(".m3u8")).then(|| {
+        let server = url.query_pairs().find(|(k, v)| k == "s" && !v.is_empty()).map(|(_, v)| v.into_owned());
+        (found, server)
+    })
 }
 
 /// Navigations the hidden page may make: http(s) only (no `intent:`, `file:`…).
@@ -73,7 +80,7 @@ async fn capture_in_hidden_window(app: AppHandle, page: Url) -> Result<CapturedS
 
     static NEXT: AtomicU64 = AtomicU64::new(1);
 
-    let (tx, rx) = oneshot::channel::<String>();
+    let (tx, rx) = oneshot::channel::<(String, Option<String>)>();
     let tx = Arc::new(Mutex::new(Some(tx)));
     let label = format!("capture-{}", NEXT.fetch_add(1, Ordering::Relaxed));
 
@@ -83,6 +90,7 @@ async fn capture_in_hidden_window(app: AppHandle, page: Url) -> Result<CapturedS
         .focused(false)
         .skip_taskbar(true)
         .inner_size(640.0, 360.0)
+        .initialization_script(LANGUAGE_SCRIPT)
         .initialization_script(SCRIPT)
         .on_navigation(move |url| {
             if let Some(found) = parse_report(url) {
@@ -102,8 +110,9 @@ async fn capture_in_hidden_window(app: AppHandle, page: Url) -> Result<CapturedS
     let _ = window.destroy();
 
     match result {
-        Ok(Ok(url)) => Ok(CapturedStream {
+        Ok(Ok((url, server))) => Ok(CapturedStream {
             url,
+            server,
             referrer: format!("{}://{}/", page.scheme(), page.host_str().unwrap_or_default()),
         }),
         _ => Err("aucun flux vidéo détecté : le lecteur n'a pas démarré à temps".into()),
@@ -131,7 +140,9 @@ mod tests {
     fn reads_the_reported_playlist() {
         let playlist = "https://cdn.example/vd/x/index-s1080p.m3u8?s=tok";
         let report = Url::parse_with_params("https://capture.movyx.invalid/", &[("u", playlist)]).unwrap();
-        assert_eq!(parse_report(&report).as_deref(), Some(playlist));
+        assert_eq!(parse_report(&report), Some((playlist.to_string(), None)));
+        let report = Url::parse_with_params("https://capture.movyx.invalid/", &[("u", playlist), ("s", "paris")]).unwrap();
+        assert_eq!(parse_report(&report), Some((playlist.to_string(), Some("paris".into()))));
     }
 
     #[test]

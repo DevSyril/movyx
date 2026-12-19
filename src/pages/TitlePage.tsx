@@ -16,6 +16,8 @@ import { watchTotal } from "../watchlist/progress";
 import { TitleStage, type DownloadAction, type StageStream } from "../components/TitleStage";
 import { EpisodePicker, type EpisodeRef } from "../components/EpisodePicker";
 import { getPluginsForKind } from "../plugins/registry";
+import AudioLanguageSelect from "../components/AudioLanguageSelect";
+import { usePlayerLanguage } from "../lib/usePlayerLanguage";
 import { isDownloadable, isTauri, useStreamDownload } from "../lib/useStreamDownload";
 import { heightOf, maxHeightOf, pickByHeight, useDownloadQuality } from "../lib/downloadQuality";
 import DownloadQualitySelect from "../components/DownloadQualitySelect";
@@ -154,6 +156,8 @@ export function TitlePage() {
     stageStreams[0];
   const selectStage = (s: StageStream) => setStageSource({ sourceId: s.sourceId, quality: s.stream.quality });
 
+  const audio = usePlayerLanguage({ stream: stageCurrent?.stream, kind, playing });
+
   // A title with a finished download keeps a fresh sheet (also covers downloads made before sheets were kept).
   const hasLocalCopy = (downloads ?? []).some((dl) => dl.status === "completed" && dl.kind === kind && dl.mediaId === id);
   useEffect(() => {
@@ -222,6 +226,7 @@ export function TitlePage() {
         // Only sources that serve the chosen episode can label the file with it.
         episode: episodic && EPISODE_AWARE.has(downloadTarget.sourceId) ? ep : undefined,
         maxHeight,
+        language: kind === "anime" ? "original" : audio.language,
       });
     },
   };
@@ -250,6 +255,9 @@ export function TitlePage() {
               <Icon name="play" size={20} />
               {!stageCurrent && !streamsPending ? "Aucune source" : episodic ? `Lire S${ep.season} É${ep.episode}` : "Regarder"}
             </button>
+          )}
+          {audio.available && (
+            <AudioLanguageSelect className="title-stage__quality" value={audio.language} onChange={audio.change} />
           )}
           {plugins.length > 0 && (
             <button
@@ -289,6 +297,16 @@ export function TitlePage() {
       current={stageCurrent}
       onSelect={selectStage}
       isLoading={streamsPending}
+      embedUrl={audio.embedUrl}
+      reloading={audio.reloading}
+      language={
+        audio.available ? (
+          <>
+            <AudioLanguageSelect value={audio.language} onChange={audio.change} />
+            {audio.missing && <p className="audio-language__note">{audio.missing}</p>}
+          </>
+        ) : undefined
+      }
       download={plugins.length > 0 ? downloadAction : undefined}
       downloadOptions={plugins.length > 0 && !alreadyOffline && isTauri() ? <DownloadQualitySelect disabled={downloading} /> : undefined}
       episodes={

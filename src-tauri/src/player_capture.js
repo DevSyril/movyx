@@ -6,10 +6,15 @@
 (() => {
   if (window.top === window) return;
   if (!/(^|\.)vidy\.st$/i.test(location.hostname)) return;
-  let sent = false;
+  const page = location.href;
+  const server = () => window.__movyxServer ?? null; // set by player_language.js
+  // One report per server: switching server (so language) is reported again.
+  let sentFor;
+  const sent = () => sentFor === server();
+  const seen = new Set();
 
   const report = (raw) => {
-    if (sent || !raw) return;
+    if (!raw) return;
     let url;
     try {
       url = new URL(String(raw), location.href);
@@ -17,8 +22,11 @@
       return;
     }
     if (url.protocol !== "https:" || !/\.m3u8$/i.test(url.pathname)) return;
-    sent = true;
-    window.parent.postMessage({ type: "movyx:stream", url: url.href, page: location.href }, "*");
+    if (seen.has(url.href)) return; // a former server's playlist
+    seen.add(url.href);
+    if (sent()) return;
+    sentFor = server();
+    window.parent.postMessage({ type: "movyx:stream", url: url.href, page, server: server() }, "*");
   };
 
   const open = XMLHttpRequest.prototype.open;
@@ -32,10 +40,15 @@
     return nativeFetch.apply(this, arguments);
   };
   // Requests made before the hooks, or by the video element itself.
-  const tick = setInterval(() => {
-    if (sent) return clearInterval(tick);
+  setInterval(() => {
     for (const entry of performance.getEntriesByType("resource")) report(entry.name);
     const video = document.querySelector("video");
     if (video && video.currentSrc) report(video.currentSrc);
   }, 1000);
+  // Media events do not bubble: listen while capturing. Covers videos that are not HLS.
+  document.addEventListener(
+    "loadedmetadata",
+    () => window.parent.postMessage({ type: "movyx:ready", page, server: server() }, "*"),
+    true,
+  );
 })();

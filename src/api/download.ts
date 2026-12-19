@@ -39,7 +39,7 @@ export interface DownloadMediaOptions {
 }
 
 /** Plays an embedded player in a hidden window and returns the HLS playlist it loads. */
-export const captureStream = (pageUrl: string) => invoke<{ url: string; referrer: string }>("capture_stream", { pageUrl });
+export const captureStream = (pageUrl: string) => invoke<{ url: string; referrer: string; server?: string | null }>("capture_stream", { pageUrl });
 
 export const downloadMedia = (options: DownloadMediaOptions) =>
   invoke<number>("download_media", options);

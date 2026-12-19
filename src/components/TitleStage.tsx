@@ -3,6 +3,7 @@ import { Select, Spin } from "antd";
 import type { StreamSource } from "../plugins/types";
 import { Icon } from "./Icon";
 import { VideoPlayer } from "./VideoPlayer";
+import { Loader } from "./Loader";
 
 export interface StageStream {
   sourceId: string;
@@ -30,6 +31,12 @@ interface TitleStageProps {
   download?: DownloadAction;
   /** Shown in the side panel, under the source (the download quality). */
   downloadOptions?: React.ReactNode;
+  /** Address to load for the current embedded player, when it carries options. */
+  embedUrl?: string;
+  /** Audio language control, shown in the side panel. */
+  language?: React.ReactNode;
+  /** Set while the player reloads (language change): shown on a loader over it. */
+  reloading?: string;
 }
 
 export interface DownloadAction {
@@ -46,7 +53,7 @@ export interface DownloadAction {
  * collapsible side panel for episodes and players.
  */
 export function TitleStage(props: TitleStageProps) {
-  const { title, cover, blurCover, info, playing, onClose, streams, current, onSelect, isLoading = false, episodes, download, downloadOptions } = props;
+  const { title, cover, blurCover, info, playing, onClose, streams, current, onSelect, isLoading = false, episodes, download, downloadOptions, embedUrl, language, reloading } = props;
   const [panelOpen, setPanelOpen] = useState(true);
 
   if (!playing) {
@@ -65,8 +72,8 @@ export function TitleStage(props: TitleStageProps) {
           <VideoPlayer key={current.stream.url} source={current.stream} fill />
         ) : current ? (
           <iframe
-            key={current.stream.url}
-            src={current.stream.url}
+            key={embedUrl ?? current.stream.url}
+            src={embedUrl ?? current.stream.url}
             title={`${title} — ${current.sourceName}`}
             allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
             allowFullScreen
@@ -76,6 +83,11 @@ export function TitleStage(props: TitleStageProps) {
           <div className="title-stage__empty">
             {isLoading && <Spin size="large" />}
             <span className="fine">{isLoading ? "Recherche des sources…" : "Aucune source disponible."}</span>
+          </div>
+        )}
+        {reloading && (
+          <div className="title-stage__reloading">
+            <Loader label={reloading} compact />
           </div>
         )}
       </div>
@@ -129,6 +141,12 @@ export function TitleStage(props: TitleStageProps) {
                 getPopupContainer={(el) => el.parentElement ?? document.body}
                 style={{ width: "100%" }}
               />
+            </div>
+          )}
+          {language && (
+            <div className="stage-panel__section">
+              <h3 className="stage-panel__label">Langue</h3>
+              <div className="stage-panel__quality">{language}</div>
             </div>
           )}
           {downloadOptions && (

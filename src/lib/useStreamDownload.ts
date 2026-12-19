@@ -7,6 +7,7 @@ import { heightOf, vidyRendition } from "./downloadQuality";
 import type { MediaDetails } from "../media/types";
 import { saveOfflineDetails } from "../offline/details";
 import { isAndroid } from "./platform";
+import { languageLabel, languageOf, missingLanguage, playerUrl, type AudioLanguage } from "./audioLanguage";
 import { capturedFor, listenToPlayers } from "./playerCapture";
 
 export { isTauri } from "./platform";
@@ -27,6 +28,8 @@ interface Target {
   episode?: { season: number; episode: number };
   /** Tallest picture wanted, for playlists offering several (best when absent). */
   maxHeight?: number;
+  /** Audio language wanted from an embedded player (original when absent). */
+  language?: AudioLanguage;
 }
 
 interface Media {
@@ -49,7 +52,7 @@ export function useStreamDownload({ title, kind, mediaId, details }: Media) {
   listenToPlayers();
 
   const download = useCallback(
-    async ({ sourceId, stream, episode, maxHeight }: Target) => {
+    async ({ sourceId, stream, episode, maxHeight, language = "original" }: Target) => {
       const pad = (n: number) => String(n).padStart(2, "0");
       const episodeTag = episode && `S${pad(episode.season)}E${pad(episode.episode)}`;
       setPhase("save");
@@ -59,9 +62,13 @@ export function useStreamDownload({ title, kind, mediaId, details }: Media) {
         // A playlist's rendition is picked while downloading: name the file after the limit.
         const adaptive = (stream.type === "hls" || captured) && !heightOf(stream.quality);
         const savedQuality = adaptive && maxHeight ? `${maxHeight}p` : stream.quality;
-        const name = safeName([title, episodeTag, savedQuality].filter(Boolean).join(" - "));
+        const name = safeName([title, episodeTag, captured && language !== "original" && languageLabel(language), savedQuality].filter(Boolean).join(" - "));
         // The playlist the embedded player loaded while the person watched.
-        const seen = captured ? capturedFor(stream.url) : null;
+        const dubbed = language !== "original";
+        const played = captured ? capturedFor(stream.url) : null;
+        const inLanguage = (server?: string | null) => !dubbed || languageOf(server) === language;
+        if (played && !inLanguage(played.server) && isAndroid()) throw new Error(missingLanguage(language));
+        const seen = played && inLanguage(played.server) ? played : null;
         if (captured && !seen && isAndroid()) throw new Error(PLAY_FIRST);
 
         // Android: no dialog, the file goes into the app's own downloads folder (Rust side).
@@ -76,7 +83,9 @@ export function useStreamDownload({ title, kind, mediaId, details }: Media) {
         // and take the playlist it loads. Done after the dialog, so the token is fresh.
         if (captured) {
           setPhase("capture");
-          const found = seen ?? (await captureStream(stream.url));
+          const found = seen ?? (await captureStream(playerUrl(stream.url, language)));
+          // vidy falls back to the original version: never save it unasked.
+          if (!inLanguage(found.server)) throw new Error(missingLanguage(language));
           const rendition = vidyRendition(found.url, maxHeight);
           stream = {
             ...stream,

@@ -16,7 +16,7 @@
     }
     if (url.protocol !== "https:" || !/\.m3u8$/i.test(url.pathname)) return;
     done = true;
-    location.href = REPORT + encodeURIComponent(url.href);
+    location.href = REPORT + encodeURIComponent(url.href) + "&s=" + encodeURIComponent(window.__movyxServer ?? "");
   };
 
   // Requests made by the player (hls.js, fetch, native video).

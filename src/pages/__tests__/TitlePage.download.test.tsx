@@ -146,7 +146,7 @@ describe("TitlePage - download", () => {
     // asks where to save first (as a playlist), then captures
     // at the default quality (720p), named after it
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: "Severance - S02E05 - 720p.m3u8" }));
-    await waitFor(() => expect(captureStream).toHaveBeenCalledWith("https://www.vidy.st/tv/9/2/5"));
+    await waitFor(() => expect(captureStream).toHaveBeenCalledWith("https://www.vidy.st/tv/9/2/5#movyx-lang=original"));
     await waitFor(() =>
       expect(downloadMedia).toHaveBeenCalledWith(
         expect.objectContaining({
