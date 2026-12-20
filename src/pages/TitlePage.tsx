@@ -36,9 +36,9 @@ function keyFor(source: Source, s: { tmdbKey: string; rawgKey: string }) {
 /** Source id of local copies (completed downloads). */
 const OFFLINE = "offline";
 /** Plugins whose streams depend on the chosen season/episode. */
-const EPISODE_AWARE = new Set(["vidy", "frenchStream"]);
+const EPISODE_AWARE = new Set(["vidy", "frenchStream", "animeSama"]);
 /** Plugins that take a `kind:id[:season:episode]` id rather than the bare id. */
-const PREFIXED_ID = new Set(["movySx", "vidy", "frenchStream"]);
+const PREFIXED_ID = new Set(["movySx", "vidy", "frenchStream", "animeSama"]);
 
 /** Identifies a player across episodes, to come back to the one last used. */
 const playerKey = (s: StageStream) => `${s.sourceId}:${s.stream.label ?? s.stream.quality}`;
@@ -161,15 +161,20 @@ export function TitlePage() {
   const usual = stageStreams.find((s) => playerKey(s) === usualPlayer);
   // Still being looked for: wait, rather than start another player and replace it.
   const awaitingUsual = !usual && plugins.some((p, i) => usualPlayer?.startsWith(`${p.id}:`) && streamQueries[i]?.isLoading);
+  // An anime plays from anime-sama first (Uqload heads its list). Slower to answer than
+  // vidy: wait for it too, unless the title has its usual player.
+  const preferred = kind === "anime" ? stageStreams.find((s) => s.sourceId === "animeSama") : undefined;
+  const awaitingPreferred = kind === "anime" && !preferred && plugins.some((p, i) => p.id === "animeSama" && streamQueries[i]?.isLoading);
   const stageCurrent =
     stageStreams.find((s) => s.sourceId === stageSource?.sourceId && s.stream.quality === stageSource?.quality && s.stream.url === stageSource?.url) ??
-    // default: a local copy (no network needed), the usual player, the first embedded
-    // player the app can download from, another embedded player, else the first stream
+    // default: a local copy (no network needed), the usual player, an anime's preferred
+    // player, the first embedded player the app can download from, another embedded player, else the first stream
     offlineStreams[0] ??
     usual ??
-    (awaitingUsual
+    (awaitingUsual || awaitingPreferred
       ? undefined
-      : (stageStreams.find((s) => s.sourceId === "vidy" && isCapturable(s.stream)) ??
+      : (preferred ??
+        stageStreams.find((s) => s.sourceId === "vidy" && isCapturable(s.stream)) ??
         stageStreams.find((s) => isCapturable(s.stream)) ??
         stageStreams.find((s) => s.stream.type === "iframe") ??
         stageStreams[0]));

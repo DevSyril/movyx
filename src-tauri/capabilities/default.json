@@ -59,6 +59,12 @@
           "url": "https://*.anime-sama.tv/*"
         },
         {
+          "url": "https://ansembed.net/*"
+        },
+        {
+          "url": "https://*.ansembed.net/*"
+        },
+        {
           "url": "https://french-stream.net/*"
         },
         {

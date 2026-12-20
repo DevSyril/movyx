@@ -223,6 +223,48 @@ describe("TitlePage - stage and sources", () => {
     expect(await screen.findByTitle(/dune — vidy/i)).toHaveAttribute("src", "https://www.vidy.st/movie/1");
   });
 
+  describe("anime: Uqload by default", () => {
+    const renderAnime = async (animeSama: () => Promise<StreamSource[]>) => {
+      vi.resetModules();
+      const plugin = (id: string, streams: () => Promise<StreamSource[]>) => ({
+        id, name: id, baseUrl: "", supports: ["anime"], search: vi.fn(), details: vi.fn(), streams,
+      });
+      vi.doMock("../../plugins/registry", () => ({
+        getPluginsForKind: () => [
+          plugin("vidy", async () => [{ url: "https://www.vidy.st/anime/5/1", quality: "Auto", type: "iframe", label: "vidy" }]),
+          plugin("animeSama", animeSama),
+        ],
+      }));
+      vi.doMock("../../media/anilist", () => ({
+        detailsAnilist: async () => ({
+          source: "anilist", kind: "anime", id: "5", title: "Frieren", genres: [], providers: [], externalLinks: [], totalUnits: 12, ongoing: false,
+        }),
+      }));
+      vi.doMock("../../lib/settings", keyedSettings);
+      const { TitlePage: TitlePageAnime } = await import("../TitlePage");
+      renderAt(<TitlePageAnime />, { path: "/title/:source/:kind/:id", route: "/title/anilist/anime/5" });
+      await userEvent.setup().click(await screen.findByRole("button", { name: /lire s1 é1/i }));
+    };
+
+    it("waits for it rather than starting vidy", async () => {
+      let found: (s: StreamSource[]) => void = () => {};
+      await renderAnime(() => new Promise((resolve) => { found = resolve; }));
+      expect((await screen.findAllByText(/recherche des lecteurs/i)).length).toBeGreaterThan(0);
+      expect(screen.queryByTitle(/frieren — /i)).not.toBeInTheDocument();
+
+      found([
+        { url: "https://uqload.vc/embed-a.html", quality: "Auto", type: "iframe", label: "Uqload" },
+        { url: "https://cdn.example/a.m3u8", quality: "1080p", type: "hls", label: "Vidmoly" },
+      ]);
+      expect(await screen.findByTitle(/frieren — animeSama/i)).toHaveAttribute("src", "https://uqload.vc/embed-a.html");
+    });
+
+    it("falls back to vidy when anime-sama has nothing", async () => {
+      await renderAnime(async () => []);
+      expect(await screen.findByTitle(/frieren — vidy/i)).toHaveAttribute("src", "https://www.vidy.st/anime/5/1");
+    });
+  });
+
   it("series: the episode picker drives the embedded player", async function() {
     vi.resetModules();
     const streams = vi.fn(async (pid: string) => [{ url: `https://vidy.st/${pid}`, quality: "auto", type: "iframe" as const }]);

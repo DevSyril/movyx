@@ -154,3 +154,28 @@ export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDe
     ongoing: m.status === "RELEASING" || m.status === "NOT_YET_RELEASED" || m.status === "HIATUS",
   };
 }
+
+/** An anime among the seasons AniList keeps on separate sheets. */
+export interface AnimeNode {
+  id: number;
+  type?: string;
+  format?: string | null;
+  episodes?: number | null;
+  synonyms?: string[];
+  title: { romaji?: string | null; english?: string | null };
+  startDate?: { year?: number | null };
+  relations?: { edges: { relationType: string; node: AnimeNode }[] };
+}
+
+/** With its neighbours' own neighbours: walking a series then takes half the requests
+ *  (AniList allows 30 a minute). */
+export async function animeNode(id: number, f?: HttpFetch): Promise<AnimeNode> {
+  const fields = "id type format episodes synonyms title { romaji english } startDate { year }";
+  const relations = (inner: string) => `relations { edges { relationType node { ${fields} ${inner} } } }`;
+  const { Media } = await gql<{ Media: AnimeNode }>(
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${fields} ${relations(relations(""))} } }`,
+    { id },
+    f,
+  );
+  return Media;
+}

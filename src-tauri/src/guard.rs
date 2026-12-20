@@ -14,6 +14,11 @@ const PLAYER_HOSTS: &[&str] = &[
     "vidzy.org",
     "moviez.ac",
     "uqload.vc",
+    // anime-sama.tv: VOE (plusieurs domaines).
+    "voe.sx",
+    // anime-sama.tv: Earnvids / Sendvid (domaines à confirmer selon les captures réelles).
+    // "earnvids.co",
+    // "sendvid.com",
     // french-stream.net: dood, which goes through these three in turn.
     "trakx.lol",
     "doply.net",
