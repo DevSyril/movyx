@@ -1,5 +1,6 @@
 import { getJson, type HttpFetch } from "../lib/http";
-import type { MediaDetails, MediaItem, Provider, ProviderType, Season } from "./types";
+import { fact, frenchDate, frenchDuration, frenchName, frenchRating } from "./facts";
+import type { Fact, MediaDetails, MediaItem, Person, Provider, ProviderType, Season } from "./types";
 
 const API = "https://api.themoviedb.org/3";
 const IMG = "https://image.tmdb.org/t/p";
@@ -23,7 +24,28 @@ interface TmdbProviderEntry {
 
 type TmdbRegionProviders = { link?: string } & Partial<Record<ProviderType, TmdbProviderEntry[]>>;
 
+interface TmdbCredits {
+  cast?: { name: string; character?: string; roles?: { character?: string }[]; profile_path?: string | null }[];
+  crew?: { name: string; job?: string }[];
+}
+
 interface TmdbDetails extends TmdbResult {
+  original_title?: string;
+  original_name?: string;
+  original_language?: string;
+  runtime?: number | null;
+  episode_run_time?: number[];
+  vote_average?: number;
+  vote_count?: number;
+  last_air_date?: string | null;
+  created_by?: { name: string }[];
+  networks?: { name: string }[];
+  production_companies?: { name: string }[];
+  production_countries?: { iso_3166_1: string }[];
+  /** Movies. */
+  credits?: TmdbCredits;
+  /** Series: over all the seasons. */
+  aggregate_credits?: TmdbCredits;
   genres?: { name: string }[];
   homepage?: string;
   number_of_episodes?: number;
@@ -127,6 +149,54 @@ function pickTrailer(videos: NonNullable<TmdbDetails["videos"]>["results"]): str
   return best ? `https://www.youtube.com/watch?v=${best.key}` : undefined;
 }
 
+const MAX_CAST = 20;
+
+function mapCast(credits?: TmdbCredits): Person[] {
+  return (credits?.cast ?? []).slice(0, MAX_CAST).map((c) => ({
+    name: c.name,
+    role: c.character || c.roles?.find((r) => r.character)?.character || undefined,
+    photo: c.profile_path ? `${IMG}/w185${c.profile_path}` : undefined,
+  }));
+}
+
+const STATUS: Record<string, string> = {
+  "Returning Series": "En cours",
+  Ended: "Terminée",
+  Canceled: "Annulée",
+  "In Production": "En production",
+  Planned: "Prévue",
+};
+
+function mapFacts(d: TmdbDetails, kind: "movie" | "tv"): Fact[] {
+  const crew = (...jobs: string[]) =>
+    (d.credits?.crew ?? []).filter((c) => jobs.includes(c.job ?? "")).map((c) => c.name).slice(0, 4);
+  const names = (list?: { name: string }[]) => (list ?? []).slice(0, 3).map((x) => x.name);
+  const original = d.original_title ?? d.original_name;
+  return [
+    ...(d.vote_count ? fact("Note", `${frenchRating(d.vote_average ?? 0)} (${d.vote_count.toLocaleString("fr-FR")} votes)`) : []),
+    ...(kind === "movie"
+      ? [
+          ...fact("Réalisation", crew("Director")),
+          ...fact("Scénario", crew("Screenplay", "Writer")),
+          ...fact("Musique", crew("Original Music Composer")),
+          ...fact("Durée", frenchDuration(d.runtime)),
+          ...fact("Sortie", frenchDate(d.release_date)),
+        ]
+      : [
+          ...fact("Création", names(d.created_by)),
+          ...fact("Durée d'un épisode", frenchDuration(d.episode_run_time?.[0])),
+          ...fact("Première diffusion", frenchDate(d.first_air_date)),
+          ...fact("Dernière diffusion", frenchDate(d.last_air_date)),
+          ...fact("Statut", STATUS[d.status ?? ""]),
+          ...fact("Chaîne", names(d.networks)),
+        ]),
+    ...(original !== (d.title ?? d.name) ? fact("Titre original", original) : []),
+    ...fact("Langue originale", frenchName("language", d.original_language)),
+    ...fact("Pays", (d.production_countries ?? []).map((c) => frenchName("region", c.iso_3166_1))),
+    ...fact("Production", names(d.production_companies)),
+  ];
+}
+
 export async function detailsTmdb(
   kind: "movie" | "tv",
   id: string,
@@ -135,7 +205,7 @@ export async function detailsTmdb(
   f?: HttpFetch,
 ): Promise<MediaDetails> {
   const d = await getJson<TmdbDetails>(
-    url(`/${kind}/${id}`, key, { append_to_response: "videos,watch/providers", include_video_language: "fr,en,null" }),
+    url(`/${kind}/${id}`, key, { append_to_response: `videos,watch/providers,${kind === "tv" ? "aggregate_credits" : "credits"}`, include_video_language: "fr,en,null" }),
     { source: "tmdb", fetch: f },
   );
   const regional = d["watch/providers"]?.results?.[region];
@@ -160,6 +230,8 @@ export async function detailsTmdb(
     ],
     totalUnits: kind === "tv" ? (d.number_of_episodes ?? null) : undefined,
     seasons: kind === "tv" ? mapSeasons(d.seasons ?? []) : undefined,
+    cast: mapCast(d.aggregate_credits ?? d.credits),
+    facts: mapFacts(d, kind),
     ongoing: kind === "tv" ? ["Returning Series", "In Production", "Planned"].includes(d.status ?? "") : false,
   };
 }

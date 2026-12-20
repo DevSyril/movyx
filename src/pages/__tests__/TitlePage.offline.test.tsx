@@ -6,12 +6,11 @@ const select = vi.fn();
 vi.mock("../../lib/db", () => ({ getDb: async () => ({ select: (...a: unknown[]) => select(...a), execute: vi.fn() }) }));
 vi.mock("../../media/tmdb", () => ({ detailsTmdb: async () => Promise.reject(new TypeError("Failed to fetch")) }));
 vi.mock("../../media/anilist", () => ({ detailsAnilist: vi.fn() }));
-vi.mock("../../media/rawg", () => ({ detailsRawg: vi.fn() }));
 vi.mock("../../api/download", () => ({ listDownloads: async () => [], localStream: vi.fn(), downloadMedia: vi.fn() }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => <button>Ajouter</button> }));
 vi.mock("../../components/Icon", () => ({ Icon: () => <span /> }));
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 vi.mock("../../plugins/registry", () => ({ getPluginsForKind: () => [] }));
 

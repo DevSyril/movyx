@@ -4,7 +4,6 @@ import type { FetchErrorKind } from "../lib/http";
 export const SOURCE_LABEL: Record<Source, string> = {
   tmdb: "TMDB",
   anilist: "AniList",
-  rawg: "RAWG",
   football: "football-data.org",
   movySx: "movy.sx",
   animeSama: "anime-sama.tv",

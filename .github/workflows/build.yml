@@ -6,7 +6,7 @@
 #   also put on a draft GitHub release, to review and publish by hand.
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
-# - VITE_TMDB_KEY, VITE_RAWG_KEY, VITE_FOOTBALL_KEY, VITE_DEFAULT_REGION (optional):
+# - VITE_TMDB_KEY, VITE_FOOTBALL_KEY, VITE_DEFAULT_REGION (optional):
 #   the API keys are built into the app. Anyone who gets the installer can read them.
 # - ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 #   ANDROID_KEY_PASSWORD (optional): the key that signs the APK. Without them the APK is
@@ -30,7 +30,6 @@ concurrency:
 
 env:
   VITE_TMDB_KEY: ${{ secrets.VITE_TMDB_KEY }}
-  VITE_RAWG_KEY: ${{ secrets.VITE_RAWG_KEY }}
   VITE_FOOTBALL_KEY: ${{ secrets.VITE_FOOTBALL_KEY }}
   VITE_DEFAULT_REGION: ${{ secrets.VITE_DEFAULT_REGION || 'FR' }}
 

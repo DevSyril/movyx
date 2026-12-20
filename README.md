@@ -1,7 +1,7 @@
 # Movyx
 
 Application personnelle (Windows, Linux, Android) pour suivre ce que je veux regarder :
-films, séries, émissions TV, animes, mangas, jeux vidéo et football.
+films, séries, émissions TV, animes et football.
 
 Movyx est un **guide** : il ne lit et ne télécharge aucune vidéo. Il affiche les fiches, les
 bandes-annonces et **où regarder légalement** (abonnement, gratuit, location, achat), puis ouvre
@@ -9,9 +9,9 @@ la plateforme concernée.
 
 ## Fonctionnalités
 
-- **Recherche** unique sur films, séries, animes, mangas et jeux.
+- **Recherche** unique sur films, séries et animes.
 - **Fiche** : synopsis, genres, bande-annonce, « Où regarder » dans ton pays.
-- **Watchlist** : À voir / En cours / Vu, note sur 10, suivi des épisodes et chapitres.
+- **Watchlist** : À voir / En cours / Vu, note sur 10, suivi des épisodes.
 - **Soirées ciné** : date, invités, films proposés, votes, film choisi, export `.ics` vers l'agenda
   (avec alarme 1 h avant), rappel par notification quand l'appli est ouverte.
 - **Foot** : équipes suivies, prochains matchs et derniers résultats.
@@ -26,10 +26,9 @@ Toutes les données restent sur l'appareil (SQLite + fichier de réglages). Pas 
 | Service | Sert à | Obtenir la clé |
 |---|---|---|
 | TMDB | Films, séries, émissions, « où regarder » (données JustWatch) | https://www.themoviedb.org/settings/api (clé API v3) |
-| RAWG | Jeux vidéo | https://rawg.io/apidocs |
 | football-data.org | Foot (Ligue 1, PL, Liga, Serie A, Bundesliga, C1) | https://www.football-data.org/client/register |
 
-AniList (animes, mangas) ne demande pas de clé. Sans clé, la section concernée affiche simplement
+AniList (animes) ne demande pas de clé. Sans clé, la section concernée affiche simplement
 un lien vers les Réglages.
 
 ## Développement
@@ -87,5 +86,5 @@ L'APK release doit être signé pour s'installer (voir
 
 ## Sources et mentions
 
-Données fournies par TMDB (disponibilités : JustWatch), AniList, RAWG et football-data.org.
+Données fournies par TMDB (disponibilités : JustWatch), AniList et football-data.org.
 Movyx n'est ni approuvé ni certifié par ces services.

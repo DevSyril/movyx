@@ -1,7 +1,6 @@
 import { errorKind, type ErrorKind, type HttpFetch } from "../lib/http";
 import type { Settings } from "../lib/settings";
 import { searchAnilist } from "./anilist";
-import { searchRawg } from "./rawg";
 import { searchTmdb } from "./tmdb";
 import type { MediaItem, MediaKind, Source } from "./types";
 import { getPluginsForKind } from "../plugins/registry";
@@ -31,7 +30,6 @@ export async function searchAll(q: string, s: Settings, f?: HttpFetch): Promise<
   const searchers: Searcher[] = [
     { source: "tmdb", key: s.tmdbKey, run: () => searchTmdb(q, s.tmdbKey, f) },
     { source: "anilist", run: () => searchAnilist(q, f) },
-    { source: "rawg", key: s.rawgKey, run: () => searchRawg(q, s.rawgKey, f) },
   ];
 
   const officialResults = await Promise.all(
@@ -45,7 +43,7 @@ export async function searchAll(q: string, s: Settings, f?: HttpFetch): Promise<
     }),
   );
 
-  const kinds: MediaKind[] = ['movie', 'tv', 'anime', 'manga', 'game'];
+  const kinds: MediaKind[] = ['movie', 'tv', 'anime'];
   const pluginSearches: Promise<SourceResult>[] = [];
 
   for (const kind of kinds) {

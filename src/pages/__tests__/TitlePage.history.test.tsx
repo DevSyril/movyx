@@ -14,7 +14,7 @@ vi.mock("../../media/tmdb", () => ({
   }),
 }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => null }));
-vi.mock("../../lib/settings", () => ({ useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" } }) }));
+vi.mock("../../lib/settings", () => ({ useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" } }) }));
 vi.mock("../../plugins/registry", () => ({
   getPluginsForKind: () => [
     { id: "vidy", name: "vidy.st", streams: async (id: string) => [{ url: `https://www.vidy.st/${id}`, quality: "Auto", type: "iframe", label: "vidy" }] },

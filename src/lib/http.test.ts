@@ -12,7 +12,7 @@ describe("getJson", () => {
   });
 
   it("throws ApiError on 500 with status", async () => {
-    const err = (await getJson("https://x", { source: "rawg", fetch: respond(500, {}) }).catch((e: ApiError) => e)) as ApiError;
+    const err = (await getJson("https://x", { source: "anilist", fetch: respond(500, {}) }).catch((e: ApiError) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err).not.toBeInstanceOf(ApiKeyError);
     expect(err.status).toBe(500);

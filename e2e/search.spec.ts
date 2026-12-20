@@ -16,8 +16,6 @@ test('search UI loads correctly', async ({ page }) => {
   await expect(page.locator('.ant-segmented-item:has-text("Films")')).toBeVisible();
   await expect(page.locator('.ant-segmented-item:has-text("Séries")')).toBeVisible();
   await expect(page.locator('.ant-segmented-item:has-text("Animes")')).toBeVisible();
-  await expect(page.locator('.ant-segmented-item:has-text("Mangas")')).toBeVisible();
-  await expect(page.locator('.ant-segmented-item:has-text("Jeux")')).toBeVisible();
 });
 
 test('search input accepts text', async ({ page }) => {
@@ -123,10 +121,9 @@ test('search returns results from multiple sources', async ({ page }) => {
           data: {
             Page: {
               media: [
-                { id: 1, type: 'ANIME', title: { romaji: 'Matrix Anime', english: 'The Matrix Anime' }, coverImage: { large: 'https://example.com/poster1.jpg' }, startDate: { year: 1999 }, description: 'Test description', genres: ['Action', 'Sci-Fi'], episodes: 13, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/1' },
-                { id: 2, type: 'ANIME', title: { romaji: 'Matrix Reloaded', english: 'The Matrix Reloaded' }, coverImage: { large: 'https://example.com/poster2.jpg' }, startDate: { year: 2003 }, description: 'Test description 2', genres: ['Action', 'Sci-Fi'], episodes: 26, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/2' },
-                { id: 3, type: 'MANGA', title: { romaji: 'Matrix Manga', english: 'The Matrix Manga' }, coverImage: { large: 'https://example.com/poster3.jpg' }, startDate: { year: 2000 }, description: 'Test description 3', genres: ['Action', 'Sci-Fi'], episodes: null, chapters: 10, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/manga/3' },
-                { id: 4, type: 'ANIME', title: { romaji: 'Matrix Revolution', english: 'The Matrix Revolution' }, coverImage: { large: 'https://example.com/poster4.jpg' }, startDate: { year: 2003 }, description: 'Test description 4', genres: ['Action', 'Sci-Fi'], episodes: 12, chapters: null, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/4' },
+                { id: 1, type: 'ANIME', title: { romaji: 'Matrix Anime', english: 'The Matrix Anime' }, coverImage: { large: 'https://example.com/poster1.jpg' }, startDate: { year: 1999 }, description: 'Test description', genres: ['Action', 'Sci-Fi'], episodes: 13, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/1' },
+                { id: 2, type: 'ANIME', title: { romaji: 'Matrix Reloaded', english: 'The Matrix Reloaded' }, coverImage: { large: 'https://example.com/poster2.jpg' }, startDate: { year: 2003 }, description: 'Test description 2', genres: ['Action', 'Sci-Fi'], episodes: 26, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/2' },
+                { id: 4, type: 'ANIME', title: { romaji: 'Matrix Revolution', english: 'The Matrix Revolution' }, coverImage: { large: 'https://example.com/poster4.jpg' }, startDate: { year: 2003 }, description: 'Test description 4', genres: ['Action', 'Sci-Fi'], episodes: 12, trailer: null, externalLinks: [], siteUrl: 'https://anilist.co/anime/4' },
               ]
             }
           }
@@ -184,7 +181,6 @@ test('search returns results from multiple sources', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem('movyx-settings', JSON.stringify({
       tmdbKey: '',
-      rawgKey: '',
       footballKey: '',
       region: 'FR',
       plugins: {}

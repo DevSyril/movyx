@@ -9,7 +9,6 @@ export interface PluginConfig {
 
 export interface Settings {
   tmdbKey: string;
-  rawgKey: string;
   footballKey: string;
   region: string;
   plugins: Record<string, PluginConfig>;
@@ -17,7 +16,6 @@ export interface Settings {
 
 const ENV_DEFAULTS: Settings = {
   tmdbKey: import.meta.env.VITE_TMDB_KEY ?? "",
-  rawgKey: import.meta.env.VITE_RAWG_KEY ?? "",
   footballKey: import.meta.env.VITE_FOOTBALL_KEY ?? "",
   region: import.meta.env.VITE_DEFAULT_REGION ?? "FR",
   plugins: {},

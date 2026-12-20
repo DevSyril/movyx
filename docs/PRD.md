@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-**Movyx** is a cross-platform (Windows, Linux, Android) desktop/mobile app that aggregates movies, series, anime/manga, games, and football matches from multiple sources into one unified interface. It adds a personal watchlist, cinema-night planner, and offline download capability. The app has no catalog of its own — it federates search and details from TMDB, AniList, RAWG, and custom scrapers for streaming sites (movy.sx, anime-sama.tv, french-stream.net, etc.) via an extensible plugin system.
+**Movyx** is a cross-platform (Windows, Linux, Android) desktop/mobile app that aggregates movies, series, anime, and football matches from multiple sources into one unified interface. It adds a personal watchlist, cinema-night planner, and offline download capability. The app has no catalog of its own — it federates search and details from TMDB, AniList, and custom scrapers for streaming sites (movy.sx, anime-sama.tv, french-stream.net, etc.) via an extensible plugin system.
 
 ## 2. Contacts
 
@@ -18,7 +18,7 @@
 
 **Why now**: Tauri 2 enables a single codebase for desktop + Android. Rust backend can handle scraping, downloading, and media playback reliably. Ant Design provides a polished, accessible UI out of the box.
 
-**Current state**: Core app exists with TMDB/AniList/RAWG search, watchlist, cinema nights, football, settings. Missing: streaming scrapers, download engine, Ant Design migration, Android build config, plugin system.
+**Current state**: Core app exists with TMDB/AniList search, watchlist, cinema nights, football, settings. Missing: streaming scrapers, download engine, Ant Design migration, Android build config, plugin system.
 
 ## 4. Objective (SMART Key Results)
 
@@ -26,7 +26,7 @@
 
 | KR | Target | Measurement |
 |----|--------|-------------|
-| KR1: Unified search returns results from TMDB, AniList, RAWG, and 3+ streaming scrapers | ≥ 5 sources | Automated test: search "matrix" returns items from all configured sources |
+| KR1: Unified search returns results from TMDB, AniList, and 3+ streaming scrapers | ≥ 5 sources | Automated test: search "matrix" returns items from all configured sources |
 | KR2: Watchlist CRUD works offline (local SQLite) | 100% | Integration test: add/remove/update persists after app restart |
 | KR3: Cinema night creation + guest voting flows end-to-end | 100% | E2E test: create night → add candidates → guests vote → results tallied |
 | KR4: Download a movie/episode to local file, playable offline | ≥ 1 format (MP4) | Manual test: download → kill network → play from file |
@@ -212,6 +212,6 @@ export const theme = {
 - [ ] Click download → MP4 saved to `Downloads/Movyx/`, playable in VLC offline
 - [ ] Watchlist add/remove/status persists across restarts
 - [ ] Create cinema night → add 3 candidates → share link → guests vote → results shown
-- [ ] Settings page: TMDB/RAWG/Football keys + per-plugin toggles work
+- [ ] Settings page: TMDB/Football keys + per-plugin toggles work
 - [ ] No console errors in devtools; Lighthouse accessibility ≥ 90
 - [ ] `pnpm test` passes (unit + integration)

@@ -82,6 +82,41 @@ describe("detailsTmdb", () => {
     expect(d.trailerUrl).toBe("https://www.youtube.com/watch?v=fr1");
   });
 
+  it("movie: cast and technical sheet", async () => {
+    let called = "";
+    const body = {
+      ...movieDetails({}), original_title: "Dune: Part One", original_language: "en", runtime: 155, vote_average: 7.78, vote_count: 12345,
+      production_countries: [{ iso_3166_1: "US" }], production_companies: [{ name: "Legendary" }],
+      credits: {
+        cast: [{ name: "Timothée Chalamet", character: "Paul", profile_path: "/tc.jpg" }, { name: "Figurant", character: "", profile_path: null }],
+        crew: [{ name: "Denis Villeneuve", job: "Director" }, { name: "Denis Villeneuve", job: "Screenplay" }, { name: "Autre", job: "Gaffer" }],
+      },
+    };
+    const d = await detailsTmdb("movie", "438631", "KEY", "FR", async (u) => { called = u; return new Response(JSON.stringify(body)); });
+    expect(new URL(called).searchParams.get("append_to_response")).toBe("videos,watch/providers,credits");
+    expect(d.cast).toEqual([
+      { name: "Timothée Chalamet", role: "Paul", photo: "https://image.tmdb.org/t/p/w185/tc.jpg" },
+      { name: "Figurant", role: undefined, photo: undefined },
+    ]);
+    const facts = Object.fromEntries(d.facts!.map((f) => [f.label, f.value.replace(/\s/g, " ")]));
+    expect(facts).toEqual({
+      Note: "7,8/10 (12 345 votes)", "Réalisation": "Denis Villeneuve", "Scénario": "Denis Villeneuve", "Durée": "2 h 35",
+      Sortie: "15 septembre 2021", "Titre original": "Dune: Part One", "Langue originale": "Anglais", Pays: "États-Unis", Production: "Legendary",
+    });
+  });
+
+  it("tv: cast over all seasons, creator and channel", async () => {
+    let called = "";
+    const body = {
+      id: 2, name: "S", original_name: "S", status: "Ended", created_by: [{ name: "Dan" }], networks: [{ name: "Apple TV+" }],
+      aggregate_credits: { cast: [{ name: "Adam Scott", roles: [{ character: "Mark" }] }] },
+    };
+    const d = await detailsTmdb("tv", "2", "KEY", "FR", async (u) => { called = u; return new Response(JSON.stringify(body)); });
+    expect(new URL(called).searchParams.get("append_to_response")).toBe("videos,watch/providers,aggregate_credits");
+    expect(d.cast).toEqual([{ name: "Adam Scott", role: "Mark", photo: undefined }]);
+    expect(d.facts).toEqual([{ label: "Création", value: "Dan" }, { label: "Statut", value: "Terminée" }, { label: "Chaîne", value: "Apple TV+" }]);
+  });
+
   it("tv totalUnits is number_of_episodes", async () => {
     const d = await detailsTmdb("tv", "2", "KEY", "FR", json({ id: 2, name: "S", first_air_date: "2020-01-01", number_of_episodes: 24, genres: [], videos: { results: [] }, "watch/providers": { results: {} } }));
     expect(d.kind).toBe("tv");

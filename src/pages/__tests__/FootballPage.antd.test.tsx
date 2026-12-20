@@ -25,7 +25,7 @@ vi.mock("../../components/Icon", () => ({ Icon: () => <span data-testid="icon" /
 
 // Mock settings with key by default
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "", rawgKey: "", footballKey: "test-key", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "", footballKey: "test-key", region: "FR" }, save: vi.fn() }),
 }));
 
 
@@ -33,7 +33,7 @@ describe("FootballPage (Ant Design) - without key", () => {
   beforeAll(() => {
     vi.resetModules();
     vi.doMock("../../lib/settings", () => ({
-      useSettings: () => ({ settings: { tmdbKey: "", rawgKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
+      useSettings: () => ({ settings: { tmdbKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
     }));
   });
 

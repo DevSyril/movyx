@@ -23,7 +23,6 @@ vi.mock("../../media/tmdb", () => ({
   }),
 }));
 vi.mock("../../media/anilist", () => ({ detailsAnilist: vi.fn() }));
-vi.mock("../../media/rawg", () => ({ detailsRawg: vi.fn() }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => <button data-testid="watchlist-btn">Ajouter</button> }));
 vi.mock("../../components/VideoPlayer", () => ({
   VideoPlayer: ({ source }: { source: { url: string } }) => <video data-testid="video" src={source.url} />,
@@ -32,7 +31,7 @@ vi.mock("../../components/Icon", () => ({ Icon: () => <span data-testid="icon" /
 vi.mock("../../components/ExternalLink", () => ({ ExternalLink: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>, openExternal: vi.fn() }));
 
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 
 vi.mock("../../plugins/registry", () => ({
@@ -82,7 +81,7 @@ const tmdbDune = () => ({
   }),
 });
 const keyedSettings = () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 });
 
 describe("TitlePage - stage and sources", () => {
@@ -179,7 +178,7 @@ describe("TitlePage - stage and sources", () => {
       ],
     }));
     vi.doMock("../../lib/settings", () => ({
-      useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+      useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
     }));
 
     const { TitlePage: TitlePageEmbed } = await import("../TitlePage");
@@ -281,7 +280,7 @@ describe("TitlePage - stage and sources", () => {
       }),
     }));
     vi.doMock("../../lib/settings", () => ({
-      useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+      useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
     }));
 
     const { TitlePage: TitlePageTv } = await import("../TitlePage");

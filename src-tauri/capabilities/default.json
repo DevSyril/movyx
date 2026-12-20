@@ -29,16 +29,10 @@
           "url": "https://graphql.anilist.co"
         },
         {
-          "url": "https://api.rawg.io/*"
-        },
-        {
           "url": "https://api.football-data.org/*"
         },
         {
           "url": "https://s4.anilist.co/*"
-        },
-        {
-          "url": "https://media.rawg.io/*"
         },
         {
           "url": "https://movy.sx/*"

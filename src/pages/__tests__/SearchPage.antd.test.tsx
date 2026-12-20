@@ -6,12 +6,12 @@ import type { SourceResult } from "../../media/search";
 const searchAll = vi.fn<() => Promise<SourceResult[]>>();
 vi.mock("../../media/search", () => ({ searchAll: () => searchAll() }));
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 
 import { SearchPage } from "../SearchPage";
 
-const item = (source: "tmdb" | "anilist" | "rawg", kind: "movie" | "tv" | "anime" | "manga" | "game", title: string) => ({ source, kind, id: title, title });
+const item = (source: "tmdb" | "anilist", kind: "movie" | "tv" | "anime", title: string) => ({ source, kind, id: title, title });
 
 describe("SearchPage (Ant Design)", () => {
   beforeEach(() => searchAll.mockReset());
@@ -20,7 +20,6 @@ describe("SearchPage (Ant Design)", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune")] },
       { source: "anilist", items: [] },
-      { source: "rawg", items: [] },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     const input = screen.getByPlaceholderText(/film, série, anime/i);
@@ -32,7 +31,6 @@ describe("SearchPage (Ant Design)", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune")] },
       { source: "anilist", items: [] },
-      { source: "rawg", items: [] },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(screen.getByRole("radiogroup", { name: /filtrer par type/i })).toBeInTheDocument();
@@ -44,7 +42,6 @@ describe("SearchPage (Ant Design)", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune"), item("tmdb", "tv", "Dune: Prophecy")] },
       { source: "anilist", items: [item("anilist", "anime", "Dune anime")] },
-      { source: "rawg", items: [], error: "missing-key" },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText("Dune")).toBeInTheDocument();
@@ -57,18 +54,15 @@ describe("SearchPage (Ant Design)", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [], error: "invalid-key" },
       { source: "anilist", items: [] },
-      { source: "rawg", items: [], error: "missing-key" },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText(/clé tmdb invalide/i)).toBeInTheDocument();
-    expect(screen.getByText(/ajoute ta clé rawg/i)).toBeInTheDocument();
   });
 
   it("shows Retry button with Ant Design Button", async () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [], error: "network" },
-      { source: "anilist", items: [item("anilist", "manga", "Berserk")] },
-      { source: "rawg", items: [] },
+      { source: "anilist", items: [item("anilist", "anime", "Berserk")] },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=berserk" });
     expect(await screen.findByRole("button", { name: /réessayer/i })).toBeInTheDocument();

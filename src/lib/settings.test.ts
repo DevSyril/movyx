@@ -13,7 +13,6 @@ import { loadSettings, type Settings } from "./settings";
 
 const TEST_DEFAULTS: Settings = {
   tmdbKey: "test-tmdb-key",
-  rawgKey: "",
   footballKey: "",
   region: "FR",
   plugins: {},

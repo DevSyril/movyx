@@ -33,7 +33,6 @@ test('android: search works on desktop Chrome', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem('movyx-settings', JSON.stringify({
       tmdbKey: '',
-      rawgKey: '',
       footballKey: '',
       region: 'FR',
       plugins: {}

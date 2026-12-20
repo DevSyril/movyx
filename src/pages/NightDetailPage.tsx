@@ -28,7 +28,7 @@ function CandidatePicker({ nightId, existing, onAdded }: { nightId: number; exis
     enabled: q.length >= 2 && !!settings,
     queryFn: async () => (await searchAll(q, settings!)).flatMap((r) => r.items).filter((i) => i.kind === "movie" || i.kind === "tv" || i.kind === "anime"),
   });
-  const pool: MediaItem[] = (q.length >= 2 ? found : todo.filter((t) => t.kind !== "game" && t.kind !== "manga")).filter(
+  const pool: MediaItem[] = (q.length >= 2 ? found : todo).filter(
     (i) => !existing.has(repo.refOf(i)),
   );
 

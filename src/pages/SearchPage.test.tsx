@@ -7,12 +7,12 @@ import type { SourceResult } from "../media/search";
 const searchAll = vi.fn<() => Promise<SourceResult[]>>();
 vi.mock("../media/search", () => ({ searchAll: () => searchAll() }));
 vi.mock("../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 
 import { SearchPage } from "./SearchPage";
 
-const item = (source: "tmdb" | "anilist" | "rawg", kind: "movie" | "tv" | "anime" | "manga" | "game", title: string) => ({ source, kind, id: title, title });
+const item = (source: "tmdb" | "anilist", kind: "movie" | "tv" | "anime", title: string) => ({ source, kind, id: title, title });
 
 describe("SearchPage", () => {
   beforeEach(() => searchAll.mockReset());
@@ -21,7 +21,6 @@ describe("SearchPage", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [item("tmdb", "movie", "Dune"), item("tmdb", "tv", "Dune: Prophecy")] },
       { source: "anilist", items: [item("anilist", "anime", "Dune anime")] },
-      { source: "rawg", items: [], error: "missing-key" },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText("Dune")).toBeInTheDocument();
@@ -42,18 +41,15 @@ describe("SearchPage", () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [], error: "invalid-key" },
       { source: "anilist", items: [] },
-      { source: "rawg", items: [], error: "missing-key" },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=dune" });
     expect(await screen.findByText(/Clé TMDB invalide/)).toBeInTheDocument();
-    expect(screen.getByText(/Ajoute ta clé RAWG/)).toBeInTheDocument();
   });
 
   it("shows Réessayer on network error", async () => {
     searchAll.mockResolvedValue([
       { source: "tmdb", items: [], error: "network" },
-      { source: "anilist", items: [item("anilist", "manga", "Berserk")] },
-      { source: "rawg", items: [] },
+      { source: "anilist", items: [item("anilist", "anime", "Berserk")] },
     ]);
     renderAt(<SearchPage />, { path: "/search", route: "/search?q=berserk" });
     expect(await screen.findByRole("button", { name: "Réessayer" })).toBeInTheDocument();

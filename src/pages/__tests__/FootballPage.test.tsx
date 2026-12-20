@@ -46,7 +46,7 @@ vi.mock("../../football/footballData", async (orig) => ({
   teamMatches: () => teamMatches(),
 }));
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "", rawgKey: "", footballKey: "k", region: "FR" } }),
+  useSettings: () => ({ settings: { tmdbKey: "", footballKey: "k", region: "FR" } }),
 }));
 
 import { FootballPage } from "../FootballPage";

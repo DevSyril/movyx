@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Drawer } from "antd";
 import { Nav, navItems } from "./Nav";
 import { Icon } from "./Icon";
@@ -11,6 +11,29 @@ const more = navItems.filter((i) => !TAB_PATHS.includes(i.to));
 
 /** Pages that open on a full-bleed image slide under the transparent top bar. */
 const isBleed = (path: string) => path === "/" || path.startsWith("/title/");
+
+/** Back one page inside the app; home when there is none (the app opened on this page). */
+function BackButton() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [search, setSearch] = useSearchParams();
+  const goBack = () => {
+    // A title being watched: back to its sheet first.
+    if (pathname.startsWith("/title/") && search.get("play") === "1") {
+      setSearch((prev) => { const next = new URLSearchParams(prev); next.delete("play"); return next; }, { replace: true });
+      return;
+    }
+    // The router numbers its entries in the browser's history: 0 is the first page opened.
+    const index = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (index > 0) navigate(-1);
+    else navigate("/", { replace: true });
+  };
+  return (
+    <button type="button" className="icon-btn topbar__back" aria-label="Retour" title="Retour" onClick={goBack}>
+      <Icon name="chevron-left" size={26} />
+    </button>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -35,9 +58,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <header className={"topbar" + (solid || !isBleed(pathname) ? " topbar--solid" : "")}>
-        <Link to="/" aria-label="Movyx, accueil">
-          <Brand />
-        </Link>
+        <div className="topbar__start">
+          {pathname !== "/" && <BackButton />}
+          <Link to="/" aria-label="Movyx, accueil">
+            <Brand />
+          </Link>
+        </div>
         <Nav />
         <div className="topbar__end">
           <button type="button" className="icon-btn" aria-label="Rechercher" onClick={() => navigate("/search")}>

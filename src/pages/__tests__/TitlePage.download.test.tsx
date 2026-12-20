@@ -31,13 +31,12 @@ vi.mock("../../media/tmdb", () => ({
   }),
 }));
 vi.mock("../../media/anilist", () => ({ detailsAnilist: vi.fn() }));
-vi.mock("../../media/rawg", () => ({ detailsRawg: vi.fn() }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => <button>Ajouter</button> }));
 vi.mock("../../components/Icon", () => ({ Icon: () => <span /> }));
 vi.mock("../../components/VideoPlayer", () => ({ VideoPlayer: ({ source }: { source: { url: string } }) => <video data-testid="video" src={source.url} /> }));
 vi.mock("../../components/ExternalLink", () => ({ openExternal: vi.fn() }));
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 vi.mock("../../plugins/registry", () => ({
   getPluginsForKind: () => [

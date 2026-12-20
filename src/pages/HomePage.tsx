@@ -147,7 +147,7 @@ export function HomePage() {
             items={watchingItems}
             metaFor={(i) => {
               const e = watchingItems.find((w) => w.source === i.source && w.kind === i.kind && w.id === i.id)!;
-              return e.kind === "movie" || e.kind === "game" ? undefined : `Épisode ${formatProgress(e.progress, e.total)}`;
+              return e.kind === "movie" ? undefined : `Épisode ${formatProgress(e.progress, e.total)}`;
             }}
             progressFor={(i) => {
               const e = watchingItems.find((w) => w.source === i.source && w.kind === i.kind && w.id === i.id)!;

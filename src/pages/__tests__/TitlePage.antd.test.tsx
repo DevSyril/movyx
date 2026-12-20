@@ -21,14 +21,13 @@ vi.mock("../../media/tmdb", () => ({
   }),
 }));
 vi.mock("../../media/anilist", () => ({ detailsAnilist: vi.fn() }));
-vi.mock("../../media/rawg", () => ({ detailsRawg: vi.fn() }));
 vi.mock("../../components/WatchlistButton", () => ({ WatchlistButton: () => <button data-testid="watchlist-btn">Ajouter</button> }));
 vi.mock("../../components/Icon", () => ({ Icon: () => <span data-testid="icon" /> }));
 vi.mock("../../components/ExternalLink", () => ({ ExternalLink: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>, openExternal: vi.fn() }));
 
 // Mock settings with keys by default
 vi.mock("../../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "t", rawgKey: "r", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "t", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 
 async function setupTitlePage() {
@@ -71,7 +70,7 @@ describe("TitlePage (Ant Design) - without key", () => {
   beforeAll(() => {
     vi.resetModules();
     vi.doMock("../../lib/settings", () => ({
-      useSettings: () => ({ settings: { tmdbKey: "", rawgKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
+      useSettings: () => ({ settings: { tmdbKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
     }));
   });
 

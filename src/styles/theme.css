@@ -69,6 +69,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   transition: background-color .3s var(--ease);
 }
 .topbar--solid { background-color: #000; }
+.topbar__start { display: flex; align-items: center; gap: 4px; }
+/* Its arrow, not its round hover area, lines up with the page. */
+.topbar__back { margin-left: -12px; }
 .topbar__end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
 .brand {
@@ -299,6 +302,35 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--accent); font-size: .8125rem; font-weight: 600;
 }
 .title-stage__cta:disabled { opacity: .5; cursor: default; }
+/* Under the cover: cast and technical sheet. The cover leaves their heading in sight. */
+.title-stage:not(.title-stage--playing):has(+ .title-details) {
+  min-height: max(520px, calc(100vh - 72px)); min-height: max(520px, calc(100svh - 72px));
+}
+.title-details { padding: 8px 0 clamp(40px, 6vw, 72px); }
+.person-track { grid-auto-columns: clamp(104px, 10vw, 148px); gap: 16px; list-style: none; }
+.person { display: flex; flex-direction: column; min-width: 0; }
+.person__photo {
+  aspect-ratio: 2 / 3; border-radius: var(--radius); overflow: hidden; margin-bottom: 8px;
+  background: var(--bg-raised); color: var(--text-dim);
+  display: grid; place-items: center; font-size: 1.5rem; font-weight: 600;
+}
+.person__photo img { width: 100%; height: 100%; object-fit: cover; }
+.person__name { font-size: .9375rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.person__role { font-size: .8125rem; line-height: 1.35; color: var(--text-dim); margin-top: 2px; overflow-wrap: anywhere; }
+.facts {
+  display: grid; gap: 20px 32px; margin: 16px 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+@media (max-width: 640px) { .facts { gap: 18px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.facts dt { font-size: .8125rem; color: var(--text-dim); margin-bottom: 2px; }
+.facts dd { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .title-stage:not(.title-stage--playing):has(+ .title-details) {
+    min-height: max(520px, calc(100vh - var(--tab-h) - 56px)); min-height: max(520px, calc(100svh - var(--tab-h) - 56px));
+  }
+  .title-stage:has(+ .title-details) .title-stage__info { padding-bottom: 32px; }
+  .title-details { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 32px); }
+}
 /* The stage is the whole title page: no trailing space under it. */
 .shell__main:has(> .title-stage) { padding-bottom: 0; }
 
@@ -801,8 +833,24 @@ img.fb-comp__emblem { background: #fff; border-radius: 8px; padding: 3px; }
   }
   .title-stage--playing .title-stage__screen {
     position: relative; inset: auto; flex: none;
-    width: 100%; aspect-ratio: 16 / 9; background: #000;
+    width: 100%; height: 56.25vw; margin-top: 0; background: #000;
+    transition: height .3s var(--ease), margin-top .3s var(--ease);
   }
+  /* Panel folded: a taller player, in the middle of the screen between the two bars;
+     the download and the panel's bar wait at the bottom. */
+  .title-stage--playing:has(.stage-panel--closed) {
+    --screen: 100vh;
+    --room: calc(var(--screen) - var(--bar-h) - var(--tab-h) - env(safe-area-inset-bottom));
+    --player-h: min(75vw, var(--room) - 264px);
+  }
+  @supports (height: 100svh) {
+    .title-stage--playing:has(.stage-panel--closed) { --screen: 100svh; }
+  }
+  .title-stage--playing:has(.stage-panel--closed) .title-stage__screen {
+    height: max(56.25vw, var(--player-h));
+    margin-top: max(0px, (var(--room) - max(56.25vw, var(--player-h))) / 2);
+  }
+  .title-stage--playing:has(.stage-panel--closed) .title-stage__screen + * { margin-top: auto; }
   .title-stage__download {
     position: static; transform: none;
     width: auto; height: 44px; margin: 12px var(--gutter) 0;
@@ -881,7 +929,8 @@ img.fb-comp__emblem { background: #fff; border-radius: 8px; padding: 3px; }
   .shell:has(.title-stage--playing) .topbar,
   .shell:has(.title-stage--playing) .tabbar { display: none; }
   .title-stage--playing { padding: 0; min-height: 0; height: 100vh; height: 100dvh; }
-  .title-stage--playing .title-stage__screen { position: fixed; inset: 0; z-index: 50; aspect-ratio: auto; }
+  .title-stage--playing .title-stage__screen,
+  .title-stage--playing:has(.stage-panel--closed) .title-stage__screen { position: fixed; inset: 0; z-index: 50; height: auto; margin: 0; transition: none; }
 }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }

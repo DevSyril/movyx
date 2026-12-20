@@ -10,8 +10,8 @@ import { Icon } from "../components/Icon";
 import { Loader } from "../components/Loader";
 
 const TABS: WatchStatus[] = ["todo", "watching", "done"];
-const KINDS: (MediaKind | "all")[] = ["all", "movie", "tv", "anime", "manga", "game"];
-const HAS_UNITS: MediaKind[] = ["tv", "anime", "manga"];
+const KINDS: (MediaKind | "all")[] = ["all", "movie", "tv", "anime"];
+const HAS_UNITS: MediaKind[] = ["tv", "anime"];
 
 type Sort = "recent" | "title" | "rating";
 const SORTS: { value: Sort; label: string }[] = [

@@ -5,7 +5,6 @@ import { Space } from "antd";
 import { useSettings } from "../lib/settings";
 import { detailsTmdb } from "../media/tmdb";
 import { detailsAnilist } from "../media/anilist";
-import { detailsRawg } from "../media/rawg";
 import { KIND_LABEL, type MediaKind, type Source } from "../media/types";
 import { errorKind } from "../lib/http";
 import { KeyMissing, SourceError } from "../components/KeyMissing";
@@ -13,6 +12,7 @@ import { openExternal } from "../components/ExternalLink";
 import { Icon } from "../components/Icon";
 import { WatchlistButton } from "../components/WatchlistButton";
 import { watchTotal } from "../watchlist/progress";
+import { TitleDetails } from "../components/TitleDetails";
 import { TitleStage, type DownloadAction, type StageStream } from "../components/TitleStage";
 import { EpisodePicker, nextEpisode, type EpisodeRef } from "../components/EpisodePicker";
 import { getPluginsForKind } from "../plugins/registry";
@@ -27,9 +27,8 @@ import type { StreamSource } from "../plugins/types";
 import { Loader } from "../components/Loader";
 
 
-function keyFor(source: Source, s: { tmdbKey: string; rawgKey: string }) {
+function keyFor(source: Source, s: { tmdbKey: string }) {
   if (source === "tmdb") return s.tmdbKey;
-  if (source === "rawg") return s.rawgKey;
   return "none-needed";
 }
 
@@ -84,8 +83,7 @@ export function TitlePage() {
     queryFn: () => {
       const online = () => {
         if (source === "tmdb") return detailsTmdb(kind as "movie" | "tv", id, key, settings!.region);
-        if (source === "anilist") return detailsAnilist(id);
-        return detailsRawg(id, key);
+        return detailsAnilist(id);
       };
       // In the app, a downloaded title keeps its sheet: the page still opens without network.
       return isTauri() ? withOfflineFallback({ source, kind, id }, online) : online();
@@ -278,7 +276,7 @@ export function TitlePage() {
           {d.year && <span>{d.year}</span>}
           {d.totalUnits != null && (
             <span>
-              {d.totalUnits} {d.kind === "manga" ? "chapitres" : "épisodes"}
+              {d.totalUnits} épisodes
               {d.ongoing && " (en cours)"}
             </span>
           )}
@@ -324,6 +322,7 @@ export function TitlePage() {
   );
 
   return (
+    <>
     <TitleStage
       title={d.title}
       cover={d.backdrop ?? d.poster}
@@ -345,5 +344,7 @@ export function TitlePage() {
         ) : undefined
       }
     />
+    {!playing && <TitleDetails item={d} />}
+    </>
   );
 }

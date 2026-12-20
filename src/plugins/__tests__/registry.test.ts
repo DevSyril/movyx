@@ -52,7 +52,6 @@ describe('plugin registry', () => {
     const moviePlugins = getPluginsForKind('movie');
     const tvPlugins = getPluginsForKind('tv');
     const animePlugins = getPluginsForKind('anime');
-    const gamePlugins = getPluginsForKind('game');
 
     expect(moviePlugins).toHaveLength(1);
     expect(moviePlugins[0].id).toBe('test');
@@ -60,7 +59,6 @@ describe('plugin registry', () => {
     expect(tvPlugins[0].id).toBe('test2');
     expect(animePlugins).toHaveLength(1);
     expect(animePlugins[0].id).toBe('test2');
-    expect(gamePlugins).toHaveLength(0);
   });
 
   it('overwrites plugin with same id', () => {

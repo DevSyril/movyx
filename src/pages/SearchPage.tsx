@@ -17,19 +17,15 @@ const FILTERS: { value: MediaKind | "all"; label: string }[] = [
   { value: "movie", label: "Films" },
   { value: "tv", label: "Séries" },
   { value: "anime", label: "Animes" },
-  { value: "manga", label: "Mangas" },
-  { value: "game", label: "Jeux" },
 ];
 
 const GROUP_TITLE: Record<MediaKind, string> = {
   movie: "Films",
   tv: "Séries & émissions",
   anime: "Animes",
-  manga: "Mangas",
-  game: "Jeux",
 };
 
-const KIND_ORDER: MediaKind[] = ["movie", "tv", "anime", "manga", "game"];
+const KIND_ORDER: MediaKind[] = ["movie", "tv", "anime"];
 
 function SourceNotices({ results, onRetry }: { results: SourceResult[]; onRetry: () => void }) {
   const network = results.find((r) => r.error === "network" || r.error === "rate-limit" || r.error === "not-found");
@@ -82,7 +78,7 @@ export function SearchPage() {
         className="search-field"
         prefix={<Icon name="search" size={26} />}
         allowClear
-        placeholder="Film, série, anime, manga, jeu…"
+        placeholder="Film, série, anime…"
         value={text}
         onChange={(e) => setText(e.target.value)}
         autoFocus

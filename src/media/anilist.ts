@@ -1,11 +1,11 @@
 import { ApiError, getJson, type HttpFetch } from "../lib/http";
-import type { MediaDetails, MediaItem } from "./types";
+import { fact, frenchDuration, frenchRating } from "./facts";
+import type { Fact, MediaDetails, MediaItem, Person } from "./types";
 
 const ENDPOINT = "https://graphql.anilist.co";
 
 interface AlMedia {
   id: number;
-  type: "ANIME" | "MANGA";
   status?: string | null;
   title: { romaji?: string | null; english?: string | null };
   coverImage?: { large?: string | null };
@@ -14,13 +14,21 @@ interface AlMedia {
   description?: string | null;
   genres?: string[];
   episodes?: number | null;
-  chapters?: number | null;
   trailer?: { site?: string | null; id?: string | null } | null;
   externalLinks?: { site: string; url: string; type?: string | null }[];
   siteUrl?: string;
+  duration?: number | null;
+  averageScore?: number | null;
+  season?: string | null;
+  seasonYear?: number | null;
+  studios?: { nodes: { name: string }[] };
+  staff?: { edges: { role: string; node: { name: { full: string } } }[] };
+  characters?: {
+    edges: { node: { name: { full: string }; image?: { medium?: string | null } }; voiceActors?: { name: { full: string } }[] }[];
+  };
 }
 
-const CARD_FIELDS = "id type title { romaji english } coverImage { large } bannerImage startDate { year } description(asHtml: false)";
+const CARD_FIELDS = "id title { romaji english } coverImage { large } bannerImage startDate { year } description(asHtml: false)";
 
 export function stripHtml(s: string): string {
   return s
@@ -52,7 +60,7 @@ async function gql<T>(query: string, variables: Record<string, unknown>, f?: Htt
 function toItem(m: AlMedia): MediaItem {
   return {
     source: "anilist",
-    kind: m.type === "MANGA" ? "manga" : "anime",
+    kind: "anime",
     id: String(m.id),
     title: m.title.english || m.title.romaji || "Sans titre",
     year: m.startDate?.year ?? undefined,
@@ -64,7 +72,7 @@ function toItem(m: AlMedia): MediaItem {
 
 export async function searchAnilist(q: string, f?: HttpFetch): Promise<MediaItem[]> {
   const data = await gql<{ Page: { media: AlMedia[] } }>(
-    `query ($q: String) { Page(perPage: 20) { media(search: $q, isAdult: false, sort: POPULARITY_DESC) { ${CARD_FIELDS} } } }`,
+    `query ($q: String) { Page(perPage: 20) { media(type: ANIME, search: $q, isAdult: false, sort: POPULARITY_DESC) { ${CARD_FIELDS} } } }`,
     { q },
     f,
   );
@@ -133,9 +141,50 @@ export async function discoverAnilist(
   };
 }
 
+const DETAIL_FIELDS = `duration averageScore season seasonYear
+  studios(isMain: true) { nodes { name } }
+  staff(perPage: 25, sort: RELEVANCE) { edges { role node { name { full } } } }
+  characters(perPage: 20, sort: [ROLE, RELEVANCE]) {
+    edges { node { name { full } image { medium } } voiceActors(language: JAPANESE, sort: RELEVANCE) { name { full } } }
+  }`;
+
+const STATUS: Record<string, string> = {
+  FINISHED: "Terminé",
+  RELEASING: "En cours",
+  NOT_YET_RELEASED: "À venir",
+  CANCELLED: "Annulé",
+  HIATUS: "En pause",
+};
+const SEASON: Record<string, string> = { WINTER: "Hiver", SPRING: "Printemps", SUMMER: "Été", FALL: "Automne" };
+
+function mapCharacters(m: AlMedia): Person[] {
+  return (m.characters?.edges ?? []).map(({ node, voiceActors }) => ({
+    name: node.name.full,
+    role: voiceActors?.[0] ? `Voix : ${voiceActors[0].name.full}` : undefined,
+    photo: node.image?.medium ?? undefined,
+  }));
+}
+
+function mapFacts(m: AlMedia): Fact[] {
+  // Some roles carry a detail: "Story & Art (eps 1-3)".
+  const staff = (...roles: string[]) =>
+    (m.staff?.edges ?? []).filter((e) => roles.includes(e.role.replace(/\s*\(.*$/, ""))).map((e) => e.node.name.full);
+  return [
+    ...(m.averageScore ? fact("Note", frenchRating(m.averageScore / 10)) : []),
+    ...fact("Studio", (m.studios?.nodes ?? []).map((s) => s.name)),
+    ...fact("Réalisation", staff("Director")),
+    ...fact("Auteur", staff("Original Creator", "Original Story", "Story & Art", "Story")),
+    ...fact("Musique", staff("Music")),
+    ...fact("Durée d'un épisode", frenchDuration(m.duration)),
+    ...fact("Diffusion", m.season && m.seasonYear ? `${SEASON[m.season] ?? ""} ${m.seasonYear}`.trim() : null),
+    ...fact("Statut", STATUS[m.status ?? ""]),
+    ...(m.title.romaji !== (m.title.english || m.title.romaji) ? fact("Titre original", m.title.romaji) : []),
+  ];
+}
+
 export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDetails> {
   const { Media: m } = await gql<{ Media: AlMedia }>(
-    `query ($id: Int) { Media(id: $id) { ${CARD_FIELDS} status genres episodes chapters trailer { site id } externalLinks { site url type } siteUrl } }`,
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${CARD_FIELDS} status genres episodes trailer { site id } externalLinks { site url type } siteUrl ${DETAIL_FIELDS} } }`,
     { id: Number(id) },
     f,
   );
@@ -150,7 +199,9 @@ export async function detailsAnilist(id: string, f?: HttpFetch): Promise<MediaDe
       ...(m.siteUrl ? [{ label: "Fiche AniList", url: m.siteUrl }] : []),
       ...links.filter((l) => l.type === "INFO").map((l) => ({ label: l.site, url: l.url })),
     ],
-    totalUnits: item.kind === "manga" ? (m.chapters ?? null) : (m.episodes ?? null),
+    totalUnits: m.episodes ?? null,
+    cast: mapCharacters(m),
+    facts: mapFacts(m),
     ongoing: m.status === "RELEASING" || m.status === "NOT_YET_RELEASED" || m.status === "HIATUS",
   };
 }

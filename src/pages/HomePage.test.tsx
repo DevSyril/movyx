@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import { renderAt } from "../test/render";
 
 vi.mock("../lib/settings", () => ({
-  useSettings: () => ({ settings: { tmdbKey: "", rawgKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
+  useSettings: () => ({ settings: { tmdbKey: "", footballKey: "", region: "FR" }, save: vi.fn() }),
 }));
 vi.mock("../media/anilist", () => ({
   trendingAnilist: async () => [{ source: "anilist", kind: "anime", id: "1", title: "Frieren" }],

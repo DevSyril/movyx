@@ -37,7 +37,7 @@ export async function searchAllPlugins(
   q: string,
   opts: SearchOpts = {}
 ): Promise<PluginSearchResult[]> {
-  const kinds: MediaKind[] = opts.kind ? [opts.kind] : ['movie', 'tv', 'anime', 'manga', 'game'];
+  const kinds: MediaKind[] = opts.kind ? [opts.kind] : ['movie', 'tv', 'anime'];
   const searches: Promise<PluginSearchResult>[] = [];
 
   for (const kind of kinds) {

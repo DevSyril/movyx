@@ -1,5 +1,5 @@
 import { getDb } from "../lib/db";
-import type { MediaItem, MediaKind, Source } from "../media/types";
+import { KIND_LABEL, type MediaItem, type MediaKind, type Source } from "../media/types";
 import type { WatchStatus } from "./progress";
 
 export interface WatchEntry extends MediaItem {
@@ -52,7 +52,8 @@ export async function listWatchlist(status?: WatchStatus): Promise<WatchEntry[]>
   const rows = status
     ? await db.select<Row[]>("SELECT * FROM watchlist WHERE status = $1 ORDER BY updated_at DESC", [status])
     : await db.select<Row[]>("SELECT * FROM watchlist ORDER BY updated_at DESC");
-  return rows.map(fromRow);
+  // Entries of a kind the app no longer handles stay stored, but are not shown.
+  return rows.filter((r) => r.kind in KIND_LABEL).map(fromRow);
 }
 
 export async function getEntry(k: EntryKey): Promise<WatchEntry | null> {
