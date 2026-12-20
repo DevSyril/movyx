@@ -18,12 +18,21 @@ interface EpisodePickerProps {
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
+const seasonList = (seasons: Season[] | undefined, totalEpisodes: number | null | undefined): Season[] =>
+  seasons && seasons.length > 0 ? seasons : [{ number: 1, name: "Saison 1", episodes: totalEpisodes ?? 0 }];
+
+/** The episode after `value`, crossing season boundaries; null after the last one. */
+export function nextEpisode(seasons: Season[] | undefined, totalEpisodes: number | null | undefined, value: EpisodeRef): EpisodeRef | null {
+  const list = seasonList(seasons, totalEpisodes);
+  const idx = Math.max(0, list.findIndex((s) => s.number === value.season));
+  const count = list[idx].episodes; // 0 = unknown
+  if (count === 0 || value.episode < count) return { season: list[idx].number, episode: value.episode + 1 };
+  return idx < list.length - 1 ? { season: list[idx + 1].number, episode: 1 } : null;
+}
+
 /** Season + episode selector with previous/next, crossing season boundaries. */
 export function EpisodePicker({ seasons, totalEpisodes, value, onChange }: EpisodePickerProps) {
-  const list: Season[] =
-    seasons && seasons.length > 0
-      ? seasons
-      : [{ number: 1, name: "Saison 1", episodes: totalEpisodes ?? 0 }];
+  const list = seasonList(seasons, totalEpisodes);
   const idx = Math.max(0, list.findIndex((s) => s.number === value.season));
   const season = list[idx];
   const count = season.episodes; // 0 = unknown
@@ -34,12 +43,7 @@ export function EpisodePicker({ seasons, totalEpisodes, value, onChange }: Episo
       : idx > 0
         ? { season: list[idx - 1].number, episode: Math.max(1, list[idx - 1].episodes) }
         : null;
-  const next: EpisodeRef | null =
-    count === 0 || value.episode < count
-      ? { season: season.number, episode: value.episode + 1 }
-      : idx < list.length - 1
-        ? { season: list[idx + 1].number, episode: 1 }
-        : null;
+  const next = nextEpisode(seasons, totalEpisodes, value);
 
   return (
     <div className="episode-picker stage-panel__section">

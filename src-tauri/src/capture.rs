@@ -1,6 +1,6 @@
 //! Stream capture: opens an embedded player's page in a hidden window, lets
 //! the site's own player start, and returns the HLS playlist it loads. Used
-//! for players that only expose an iframe (vidy) — their playlist URL is
+//! for players that only expose an iframe (vidy, mov) — their playlist URL is
 //! produced by their JavaScript, so it can only be observed, not computed.
 //!
 //! The page never gets IPC access: `capture.js` reports by navigating to a
@@ -17,7 +17,7 @@ const SCRIPT: &str = include_str!("capture.js");
 const LANGUAGE_SCRIPT: &str = include_str!("player_language.js");
 const REPORT_HOST: &str = "capture.movyx.invalid";
 /// Pages that may be opened for capture.
-const ALLOWED_HOSTS: &[&str] = &["vidy.st", "www.vidy.st"];
+const ALLOWED_HOSTS: &[&str] = &["vidy.st", "www.vidy.st", "api.moviez.ac"];
 #[cfg(desktop)]
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(40);
 
@@ -131,6 +131,8 @@ mod tests {
     fn only_known_players_are_opened() {
         assert!(is_allowed_page(&url("https://www.vidy.st/tv/1399/2/3")));
         assert!(is_allowed_page(&url("https://vidy.st/movie/550")));
+        assert!(is_allowed_page(&url("https://api.moviez.ac/serie/1396/1/1?lang=vf")));
+        assert!(!is_allowed_page(&url("https://api.moviez.ac.evil.example/550")));
         assert!(!is_allowed_page(&url("http://www.vidy.st/movie/550")));
         assert!(!is_allowed_page(&url("https://vidy.st.evil.example/movie/550")));
         assert!(!is_allowed_page(&url("https://example.com/")));

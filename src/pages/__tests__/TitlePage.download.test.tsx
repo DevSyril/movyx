@@ -89,6 +89,37 @@ describe("TitlePage - download", () => {
     await waitFor(() => expect(saveOfflineDetails).toHaveBeenCalledWith(expect.objectContaining({ id: "9", title: "Severance" })));
   });
 
+  it("saves in the folder set once for all, without asking", async () => {
+    localStorage.setItem("movyx-download-folder", "/media/films");
+    pluginStreams = [{ url: "https://cdn/x.mp4", quality: "720p", type: "mp4" }];
+    await renderPage();
+    await waitFor(async () => expect(await coverButton()).toBeEnabled());
+    await userEvent.click(await coverButton());
+    await waitFor(() =>
+      expect(downloadMedia).toHaveBeenCalledWith(expect.objectContaining({ folder: "/media/films", dest: "Severance - S02E05 - 720p.mp4" })),
+    );
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("downloads from mov when it is the player in use", async () => {
+    pluginStreams = [
+      { url: "https://www.vidy.st/tv/9/2/5", quality: "Auto", type: "iframe", label: "vidy", language: "original" },
+      { url: "https://api.moviez.ac/serie/9/2/5?lang=vf", quality: "Auto", type: "iframe", label: "mov", language: "fr" },
+    ];
+    save.mockResolvedValue("/home/me/x.m3u8");
+    captureStream.mockResolvedValue({ url: "https://strm1.uqload.vc/a/master.m3u8?t=1", referrer: "https://api.moviez.ac/", server: null });
+    await renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /lire s2 é5/i }));
+    await userEvent.click(await screen.findByRole("combobox", { name: "Lecteur" }));
+    await userEvent.click(await screen.findByTitle("mov – Français"));
+    await userEvent.click(await screen.findByRole("button", { name: /télécharger \(mov/i }));
+    await waitFor(() =>
+      expect(downloadMedia).toHaveBeenCalledWith(expect.objectContaining({ url: "https://strm1.uqload.vc/a/master.m3u8?t=1", format: "hls" })),
+    );
+    expect(captureStream).toHaveBeenCalledExactlyOnceWith("https://api.moviez.ac/serie/9/2/5?lang=vf");
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: expect.stringContaining("Français") }));
+  });
+
   it("also floats a download button on the player", async () => {
     pluginStreams = [{ url: "https://cdn/x.mp4", quality: "720p", type: "mp4" }];
     save.mockResolvedValue(null); // user cancels the dialog
@@ -146,7 +177,7 @@ describe("TitlePage - download", () => {
     // asks where to save first (as a playlist), then captures
     // at the default quality (720p), named after it
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: "Severance - S02E05 - 720p.m3u8" }));
-    await waitFor(() => expect(captureStream).toHaveBeenCalledWith("https://www.vidy.st/tv/9/2/5#movyx-lang=original"));
+    await waitFor(() => expect(captureStream).toHaveBeenCalledWith("https://www.vidy.st/tv/9/2/5"));
     await waitFor(() =>
       expect(downloadMedia).toHaveBeenCalledWith(
         expect.objectContaining({

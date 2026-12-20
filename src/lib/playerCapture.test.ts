@@ -18,6 +18,13 @@ describe("player captures", () => {
     expect(capturedFor("https://www.vidy.st/movie/551", 2000)).toBeNull();
   });
 
+  it("keeps mov's playlist, for the version that played only", () => {
+    const mov = "https://api.moviez.ac/serie/9/1/2";
+    handlePlayerMessage(msg({ origin: "https://api.moviez.ac", page: `${mov}?lang=vf&autoplay=1` }), 1000);
+    expect(capturedFor(`${mov}?lang=vf`, 2000)?.referrer).toBe("https://api.moviez.ac/");
+    expect(capturedFor(`${mov}?lang=vostfr`, 2000)).toBeNull();
+  });
+
   it("forgets it after 20 minutes, as its token expires", () => {
     handlePlayerMessage(msg(), 0);
     expect(capturedFor(page, 20 * 60 * 1000 + 1)).toBeNull();

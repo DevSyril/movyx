@@ -14,11 +14,11 @@ import { Icon } from "../components/Icon";
 import { WatchlistButton } from "../components/WatchlistButton";
 import { watchTotal } from "../watchlist/progress";
 import { TitleStage, type DownloadAction, type StageStream } from "../components/TitleStage";
-import { EpisodePicker, type EpisodeRef } from "../components/EpisodePicker";
+import { EpisodePicker, nextEpisode, type EpisodeRef } from "../components/EpisodePicker";
 import { getPluginsForKind } from "../plugins/registry";
-import AudioLanguageSelect from "../components/AudioLanguageSelect";
-import { usePlayerLanguage } from "../lib/usePlayerLanguage";
-import { isDownloadable, isTauri, useStreamDownload } from "../lib/useStreamDownload";
+import { useTitleHistory, useWatchTracking } from "../history/useWatchTracking";
+import { formatTime, resumePoint } from "../history/resume";
+import { isCapturable, isDownloadable, isTauri, useStreamDownload } from "../lib/useStreamDownload";
 import { heightOf, maxHeightOf, pickByHeight, useDownloadQuality } from "../lib/downloadQuality";
 import DownloadQualitySelect from "../components/DownloadQualitySelect";
 import { listDownloads, localStream } from "../api/download";
@@ -36,9 +36,12 @@ function keyFor(source: Source, s: { tmdbKey: string; rawgKey: string }) {
 /** Source id of local copies (completed downloads). */
 const OFFLINE = "offline";
 /** Plugins whose streams depend on the chosen season/episode. */
-const EPISODE_AWARE = new Set(["vidy"]);
+const EPISODE_AWARE = new Set(["vidy", "frenchStream"]);
 /** Plugins that take a `kind:id[:season:episode]` id rather than the bare id. */
-const PREFIXED_ID = new Set(["movySx", "vidy"]);
+const PREFIXED_ID = new Set(["movySx", "vidy", "frenchStream"]);
+
+/** Identifies a player across episodes, to come back to the one last used. */
+const playerKey = (s: StageStream) => `${s.sourceId}:${s.stream.label ?? s.stream.quality}`;
 
 export function TitlePage() {
   const params = useParams();
@@ -61,10 +64,13 @@ export function TitlePage() {
   const playing = search.get("play") === "1";
   const setPlaying = (on: boolean) => patchSearch({ play: on ? "1" : null });
   const episodic = kind === "tv" || kind === "anime";
-  const ep: EpisodeRef = {
-    season: Math.max(1, Number(search.get("s")) || 1),
-    episode: Math.max(1, Number(search.get("e")) || 1),
-  };
+  const history = useTitleHistory({ source, kind, id });
+  const lastWatched = history?.[0];
+  // The episode in the address, else the one to go on with, else the last one watched.
+  const fallbackEp = (lastWatched && (resumePoint(lastWatched)?.episode ?? lastWatched.episode)) ?? { season: 1, episode: 1 };
+  const ep: EpisodeRef = search.has("s") || search.has("e")
+    ? { season: Math.max(1, Number(search.get("s")) || 1), episode: Math.max(1, Number(search.get("e")) || 1) }
+    : fallbackEp;
   const setEp = (v: EpisodeRef) => patchSearch({ s: String(v.season), e: String(v.episode) });
 
   const {
@@ -96,7 +102,7 @@ export function TitlePage() {
       const pluginId = PREFIXED_ID.has(plugin.id) ? (byEpisode ? `${kind}:${id}:${ep.season}:${ep.episode}` : `${kind}:${id}`) : id;
       return {
         queryKey: ["streams", plugin.id, pluginId],
-        enabled: !!d,
+        enabled: !!d && !!history, // the history tells which episode
         queryFn: async (): Promise<StreamSource[]> => {
           try {
             return await plugin.streams(pluginId);
@@ -107,7 +113,7 @@ export function TitlePage() {
       };
     }),
   });
-  const streamsPending = streamQueries.some((q) => q.isLoading);
+  const streamsPending = !history || streamQueries.some((q) => q.isLoading);
   const streamsData = useMemo(() => {
     const out: Record<string, StreamSource[]> = {};
     plugins.forEach((p, i) => {
@@ -147,16 +153,41 @@ export function TitlePage() {
   const [stageSource, setStageSource] = useState<{
     sourceId: string;
     quality: string;
+    url: string;
   } | null>(null);
+  // The player chosen on this page, else the one last used for this title.
+  const [chosenPlayer, setChosenPlayer] = useState<string | null>(null);
+  const usualPlayer = chosenPlayer ?? lastWatched?.player;
+  const usual = stageStreams.find((s) => playerKey(s) === usualPlayer);
+  // Still being looked for: wait, rather than start another player and replace it.
+  const awaitingUsual = !usual && plugins.some((p, i) => usualPlayer?.startsWith(`${p.id}:`) && streamQueries[i]?.isLoading);
   const stageCurrent =
-    stageStreams.find((s) => s.sourceId === stageSource?.sourceId && s.stream.quality === stageSource?.quality) ??
-    // default: a local copy (no network needed), an embedded player (works everywhere), else the first stream
+    stageStreams.find((s) => s.sourceId === stageSource?.sourceId && s.stream.quality === stageSource?.quality && s.stream.url === stageSource?.url) ??
+    // default: a local copy (no network needed), the usual player, the first embedded
+    // player the app can download from, another embedded player, else the first stream
     offlineStreams[0] ??
-    stageStreams.find((s) => s.stream.type === "iframe") ??
-    stageStreams[0];
-  const selectStage = (s: StageStream) => setStageSource({ sourceId: s.sourceId, quality: s.stream.quality });
+    usual ??
+    (awaitingUsual
+      ? undefined
+      : (stageStreams.find((s) => s.sourceId === "vidy" && isCapturable(s.stream)) ??
+        stageStreams.find((s) => isCapturable(s.stream)) ??
+        stageStreams.find((s) => s.stream.type === "iframe") ??
+        stageStreams[0]));
+  const selectStage = (s: StageStream) => {
+    setStageSource({ sourceId: s.sourceId, quality: s.stream.quality, url: s.stream.url });
+    setChosenPlayer(playerKey(s));
+  };
 
-  const audio = usePlayerLanguage({ stream: stageCurrent?.stream, kind, playing });
+  const { resumeAt, onProgress, restart } = useWatchTracking({
+    item: d,
+    episode: episodic ? ep : null,
+    next: d && episodic ? nextEpisode(d.seasons, d.totalUnits, ep) : null,
+    // A local copy says nothing of the player to use online.
+    player: stageCurrent && stageCurrent.sourceId !== OFFLINE ? playerKey(stageCurrent) : lastWatched?.player,
+    history,
+    playing,
+  });
+  const resumeTime = resumeAt() ?? 0;
 
   // A title with a finished download keeps a fresh sheet (also covers downloads made before sheets were kept).
   const hasLocalCopy = (downloads ?? []).some((dl) => dl.status === "completed" && dl.kind === kind && dl.mediaId === id);
@@ -203,7 +234,8 @@ export function TitlePage() {
 
   const play = () => {
     window.scrollTo?.({ top: 0 });
-    setPlaying(true);
+    // The episode goes in the address: finishing it must not move on to the next by itself.
+    patchSearch({ play: "1", ...(episodic && { s: String(ep.season), e: String(ep.episode) }) });
   };
 
   const downloadAction: DownloadAction = {
@@ -214,7 +246,7 @@ export function TitlePage() {
       : alreadyOffline
         ? "Déjà disponible hors ligne"
         : downloadTarget
-        ? `Télécharger (${downloadTarget.sourceName} · ${targetQuality})`
+        ? `Télécharger (${downloadTarget.stream.label ?? downloadTarget.sourceName} · ${targetQuality})`
         : streamsPending
           ? "Recherche d'un flux téléchargeable…"
           : "Aucun flux téléchargeable (les lecteurs intégrés ne peuvent pas être enregistrés)",
@@ -226,7 +258,6 @@ export function TitlePage() {
         // Only sources that serve the chosen episode can label the file with it.
         episode: episodic && EPISODE_AWARE.has(downloadTarget.sourceId) ? ep : undefined,
         maxHeight,
-        language: kind === "anime" ? "original" : audio.language,
       });
     },
   };
@@ -253,11 +284,13 @@ export function TitlePage() {
           {plugins.length > 0 && (
             <button type="button" className="cta cta--primary title-stage__cta" onClick={play} disabled={!stageCurrent && !streamsPending}>
               <Icon name="play" size={20} />
-              {!stageCurrent && !streamsPending ? "Aucune source" : episodic ? `Lire S${ep.season} É${ep.episode}` : "Regarder"}
+              {!stageCurrent && !streamsPending ? "Aucun lecteur" : `${resumeTime > 0 ? "Reprendre" : episodic ? "Lire" : "Regarder"}${episodic ? ` S${ep.season} É${ep.episode}` : ""}${resumeTime > 0 ? ` à ${formatTime(resumeTime)}` : ""}`}
             </button>
           )}
-          {audio.available && (
-            <AudioLanguageSelect className="title-stage__quality" value={audio.language} onChange={audio.change} />
+          {plugins.length > 0 && resumeTime > 0 && (
+            <button type="button" className="cta cta--ghost" onClick={() => { restart(); play(); }}>
+              Depuis le début
+            </button>
           )}
           {plugins.length > 0 && (
             <button
@@ -297,16 +330,8 @@ export function TitlePage() {
       current={stageCurrent}
       onSelect={selectStage}
       isLoading={streamsPending}
-      embedUrl={audio.embedUrl}
-      reloading={audio.reloading}
-      language={
-        audio.available ? (
-          <>
-            <AudioLanguageSelect value={audio.language} onChange={audio.change} />
-            {audio.missing && <p className="audio-language__note">{audio.missing}</p>}
-          </>
-        ) : undefined
-      }
+      tracking={{ resumeAt, onProgress }}
+      playId={episodic ? `${ep.season}:${ep.episode}` : undefined}
       download={plugins.length > 0 ? downloadAction : undefined}
       downloadOptions={plugins.length > 0 && !alreadyOffline && isTauri() ? <DownloadQualitySelect disabled={downloading} /> : undefined}
       episodes={

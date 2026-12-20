@@ -132,6 +132,34 @@ CREATE TABLE offline_details (
 );
 "#,
         },
+        Migration {
+            version: 5,
+            description: "watch history",
+            kind: MigrationKind::Up,
+            // One row per film or episode (season and episode are 0 for a film).
+            // next_*: the episode that follows, offered once this one is finished.
+            sql: r#"
+CREATE TABLE watch_history (
+  source TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  season INTEGER NOT NULL DEFAULT 0,
+  episode INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  poster TEXT,
+  year INTEGER,
+  position REAL NOT NULL,
+  duration REAL NOT NULL,
+  finished INTEGER NOT NULL DEFAULT 0,
+  next_season INTEGER,
+  next_episode INTEGER,
+  player TEXT,
+  watched_at TEXT NOT NULL,
+  PRIMARY KEY (source, kind, id, season, episode)
+);
+CREATE INDEX watch_history_date ON watch_history (watched_at);
+"#,
+        },
     ]
 }
 
@@ -169,7 +197,8 @@ pub fn run() {
             let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .on_navigation(guard::is_allowed_navigation)
                 .initialization_script_for_all_frames(include_str!("player_language.js"))
-                .initialization_script_for_all_frames(include_str!("player_capture.js"));
+                .initialization_script_for_all_frames(include_str!("player_capture.js"))
+                .initialization_script_for_all_frames(include_str!("player_progress.js"));
             #[cfg(desktop)]
             let window = window.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
             window.build()?;

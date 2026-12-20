@@ -20,7 +20,7 @@ function buildEmbedUrl(kind: 'movie' | 'tv' | 'anime', id: string, season?: numb
 function parseSearchResults(html: string): MediaItem[] {
   const results: MediaItem[] = [];
   const cardRegex = /<div class="card"[^>]*data-id="([^"]+)"[^>]*>[\s\S]*?<\/div>\s*<\/div>/g;
-  
+
   let match;
   while ((match = cardRegex.exec(html)) !== null) {
     const block = match[0];
@@ -29,13 +29,13 @@ function parseSearchResults(html: string): MediaItem[] {
     const posterMatch = block.match(/<img[^>]+src="([^"]+)"/);
     const yearMatch = block.match(/<span class="year">(\d{4})<\/span>/);
     const typeMatch = block.match(/data-type="([^"]+)"/);
-    
+
     const id = idMatch?.[1];
     const title = titleMatch?.[1]?.trim();
     const poster = posterMatch?.[1];
     const yearStr = yearMatch?.[1];
     const kind = (typeMatch?.[1] === 'tv' ? 'tv' : typeMatch?.[1] === 'anime' ? 'anime' : 'movie') as 'movie' | 'tv' | 'anime';
-    
+
     if (id && title) {
       results.push({
         source: 'vidy',
@@ -48,6 +48,29 @@ function parseSearchResults(html: string): MediaItem[] {
     }
   }
   return results;
+}
+
+function parseDetails(html: string, id: string, kind: 'movie' | 'tv' | 'anime' = 'movie'): MediaDetails {
+  const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+  const posterMatch = html.match(/<meta property="og:image" content="([^"]+)"/);
+  const descriptionMatch = html.match(/<meta name="description" content="([^"]+)"/);
+
+  return {
+    source: 'vidy',
+    kind,
+    id,
+    title: titleMatch?.[1]?.trim() || '',
+    year: undefined,
+    poster: posterMatch?.[1],
+    overview: descriptionMatch?.[1],
+    genres: [],
+    trailerUrl: undefined,
+    providers: [],
+    providersLink: undefined,
+    externalLinks: [{ label: 'Ouvrir sur Vidy', url: `https://vidy.st${buildEmbedUrl(kind, id)}` }],
+    totalUnits: undefined,
+    ongoing: undefined,
+  };
 }
 
 export const vidy: ScraperPlugin = {
@@ -67,15 +90,15 @@ export const vidy: ScraperPlugin = {
   details: async (id: string): Promise<MediaDetails> => {
     const [kindPart, tmdbId] = id.split(':');
     const kind = (kindPart === 'tv' ? 'tv' : kindPart === 'anime' ? 'anime' : 'movie') as 'movie' | 'tv' | 'anime';
-    
+
     try {
       const embedUrl = buildEmbedUrl(kind, tmdbId);
       const html = await httpClient.getHtml(embedUrl);
-      
+
       const titleMatch = html.match(/<title>([^<]+)<\/title>/);
       const posterMatch = html.match(/<meta property="og:image" content="([^"]+)"/);
       const descriptionMatch = html.match(/<meta name="description" content="([^"]+)"/);
-      
+
       return {
         source: 'vidy',
         kind,
@@ -88,53 +111,39 @@ export const vidy: ScraperPlugin = {
         trailerUrl: undefined,
         providers: [],
         providersLink: undefined,
-        externalLinks: [
-          { label: 'Ouvrir sur Vidy', url: `https://vidy.st${embedUrl}` },
-        ],
+        externalLinks: [{ label: 'Ouvrir sur Vidy', url: `https://vidy.st${embedUrl}` }],
         totalUnits: undefined,
         ongoing: undefined,
       };
     } catch {
-      return {
-        source: 'vidy',
-        kind,
-        id: tmdbId,
-        title: '',
-        year: undefined,
-        poster: undefined,
-        overview: undefined,
-        genres: [],
-        trailerUrl: undefined,
-        providers: [],
-        providersLink: undefined,
-        externalLinks: [
-          { label: 'Ouvrir sur Vidy', url: `https://vidy.st${buildEmbedUrl(kind, tmdbId)}` },
-        ],
-        totalUnits: undefined,
-        ongoing: undefined,
-      };
+      return parseDetails('', tmdbId, kind);
     }
   },
   /** id: `kind:tmdbId[:season:episode]` */
   streams: async (id: string): Promise<StreamSource[]> => {
-    const [kindPart, tmdbId, seasonPart, episodePart] = id.split(':');
-    const kind = (kindPart === 'tv' ? 'tv' : kindPart === 'anime' ? 'anime' : 'movie') as 'movie' | 'tv' | 'anime';
-    const season = Number(seasonPart) || undefined;
-    const episode = Number(episodePart) || undefined;
-
-    if (!tmdbId) return [];
-
     try {
+      const [kindPart, tmdbId, seasonPart, episodePart] = id.split(':');
+      const kind = (kindPart === 'tv' ? 'tv' : kindPart === 'anime' ? 'anime' : 'movie') as 'movie' | 'tv' | 'anime';
+      const season = Number(seasonPart) || undefined;
+      const episode = Number(episodePart) || undefined;
+
+      if (!tmdbId) return [];
+
       const embedUrl = buildEmbedUrl(kind, tmdbId, season, episode);
       // vidy.st 308-redirects to www.vidy.st; use the canonical host directly.
-      const fullUrl = `https://www.vidy.st${embedUrl}`;
-      
-      return [{
-        url: fullUrl,
-        quality: 'Auto',
-        type: 'iframe',
-        referrer: 'https://vidy.st',
-      }];
+      // The fragment undoes a dubbed server kept by the player (src-tauri/src/player_language.js),
+      // so that it plays the version it is announced with.
+      const fullUrl = `https://www.vidy.st${embedUrl}#movyx-lang=original`;
+      return [
+        {
+          url: fullUrl,
+          quality: 'Auto',
+          type: 'iframe',
+          referrer: 'https://vidy.st',
+          label: 'vidy',
+          language: kind === 'anime' ? 'ja' : 'original',
+        },
+      ];
     } catch {
       return [];
     }

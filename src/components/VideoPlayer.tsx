@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle, useMemo } from "react";
 import type { StreamSource } from "../plugins/types";
+import type { PlaybackTracking } from "../history/embedded";
 import type Hls from "hls.js";
 import type { ErrorData, Events } from "hls.js";
 
@@ -10,7 +11,12 @@ interface VideoPlayerProps {
   onEnded?: () => void;
   /** Fill the parent box instead of keeping a 16:9 ratio. */
   fill?: boolean;
+  /** Where to start, and who to tell the position. */
+  tracking?: PlaybackTracking;
 }
+
+/** Seconds between two position reports. */
+const REPORT_EVERY = 5;
 
 interface VideoPlayerHandle {
   play: () => Promise<void>;
@@ -19,9 +25,12 @@ interface VideoPlayerHandle {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
-  ({ source, autoPlay = true, onError, onEnded, fill = false }, ref) => {
+  ({ source, autoPlay = true, onError, onEnded, fill = false, tracking }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const hlsRef = useRef<Hls | null>(null);
+    // Read when needed: a new object must not reload the video.
+    const trackingRef = useRef(tracking);
+    trackingRef.current = tracking;
     const [error, setError] = useState<string | null>(null);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
@@ -115,10 +124,34 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         attemptPlay(video);
       }
 
+      let reported = -REPORT_EVERY;
+      const report = (force: boolean) => {
+        const { currentTime: position, duration, ended } = video;
+        if (!(duration > 0) || !Number.isFinite(duration)) return;
+        if (!force && Math.abs(position - reported) < REPORT_EVERY) return;
+        reported = position;
+        trackingRef.current?.onProgress({ position, duration, ended });
+      };
+      const handleLoaded = () => {
+        const at = trackingRef.current?.resumeAt() ?? 0;
+        if (at > 0 && at < video.duration) video.currentTime = at;
+      };
+      const handleTime = () => {
+        if (!video.seeking) report(false);
+      };
+      const handlePause = () => report(true);
+
       video.addEventListener("ended", handleEnded);
+      video.addEventListener("loadedmetadata", handleLoaded);
+      video.addEventListener("timeupdate", handleTime);
+      video.addEventListener("pause", handlePause);
 
       return () => {
+        report(true);
         video.removeEventListener("ended", handleEnded);
+        video.removeEventListener("loadedmetadata", handleLoaded);
+        video.removeEventListener("timeupdate", handleTime);
+        video.removeEventListener("pause", handlePause);
         cleanup();
       };
     }, [source.url, source.type, headers, referrer, autoPlay, onEnded, handleError, attemptPlay]);

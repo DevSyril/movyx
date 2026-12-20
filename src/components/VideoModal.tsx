@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef } from "react";
 import { Modal, Button, Tooltip } from "antd";
 import type { StreamSource } from "../plugins/types";
+import type { PlaybackTracking } from "../history/embedded";
 import { VideoPlayer } from "./VideoPlayer";
 import { Icon } from "./Icon";
 
@@ -9,9 +10,10 @@ interface VideoModalProps {
   onClose: () => void;
   source: StreamSource;
   title?: string;
+  tracking?: PlaybackTracking;
 }
 
-export function VideoModal({ open, onClose, source, title }: VideoModalProps) {
+export function VideoModal({ open, onClose, source, title, tracking }: VideoModalProps) {
   const videoPlayerRef = useRef<React.ComponentRef<typeof VideoPlayer>>(null);
 
   const handleKeyDown = useCallback(
@@ -91,6 +93,7 @@ export function VideoModal({ open, onClose, source, title }: VideoModalProps) {
         <VideoPlayer
           ref={videoPlayerRef}
           source={source}
+          tracking={tracking}
         />
         <div
           style={{

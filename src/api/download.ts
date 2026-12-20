@@ -23,6 +23,8 @@ export interface Download {
 export interface DownloadMediaOptions {
   url: string;
   dest: string;
+  /** Folder to save in, under the name in `dest`; never overwrites a file there. */
+  folder?: string;
   headers?: Record<string, string>;
   referrer?: string;
   source?: string;

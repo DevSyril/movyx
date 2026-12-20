@@ -1,11 +1,11 @@
 // Injected into every frame of the app window (see lib.rs); acts only inside an
-// embedded vidy player. While the person watches, it spots the HLS playlist the
+// embedded vidy or mov player. While the person watches, it spots the HLS playlist the
 // player loads and tells the app (the parent page) so it can be downloaded,
 // which is how downloads of embedded players work on Android, where the hidden
 // capture window of capture.rs is not available.
 (() => {
   if (window.top === window) return;
-  if (!/(^|\.)vidy\.st$/i.test(location.hostname)) return;
+  if (!/(^|\.)(vidy\.st|moviez\.ac)$/i.test(location.hostname)) return;
   const page = location.href;
   const server = () => window.__movyxServer ?? null; // set by player_language.js
   // One report per server: switching server (so language) is reported again.

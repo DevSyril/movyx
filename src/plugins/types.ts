@@ -8,12 +8,20 @@ export interface SearchOpts {
   limit?: number;
 }
 
+/** French dub, or the original version, with or without French subtitles ('ja': an anime's). */
+export type StreamLanguage = 'fr' | 'fr-CA' | 'vostfr' | 'original' | 'ja';
+
 export interface StreamSource {
   url: string;
   quality: string;
   type: 'hls' | 'mp4' | 'dash' | 'iframe';
+  label?: string;
+  /** Left out when the source does not say. */
+  language?: StreamLanguage;
   headers?: Record<string, string>;
   referrer?: string;
+  /** Embedded player that must not see where it is loaded from. */
+  noReferrer?: boolean;
   subtitles?: SubtitleTrack[];
   error?: { type: 'cloudflare'; message: string };
 }

@@ -33,6 +33,7 @@ pub async fn download_media(
     season: Option<i64>,
     episode: Option<i64>,
     max_height: Option<u32>,
+    folder: Option<String>,
     state: State<'_, ConcreteDownloadState>,
 ) -> Result<DownloadId, String> {
     // HLS when the caller says so, or when the URL plainly is a playlist.
@@ -57,7 +58,20 @@ pub async fn download_media(
         Ok::<_, String>(header_map)
     }).transpose()?;
 
-    state.0.start(url, std::path::PathBuf::from(dest), format, headers, referrer, source, kind, media_id, title, quality, season, episode, max_height)
+    // A folder set once for all: only the name of `dest` is used, and no file is overwritten.
+    let dest = std::path::PathBuf::from(dest);
+    let dest = match folder {
+        Some(folder) => {
+            let folder = std::path::PathBuf::from(folder);
+            if !folder.is_absolute() || !folder.is_dir() {
+                return Err(format!("le dossier « {} » est introuvable ; choisis-en un autre dans Téléchargements", folder.display()));
+            }
+            manager::unique_dest(&folder, &dest)
+        }
+        None => dest,
+    };
+
+    state.0.start(url, dest, format, headers, referrer, source, kind, media_id, title, quality, season, episode, max_height)
         .await
         .map_err(|e| e.to_string())
 }

@@ -109,15 +109,25 @@ export function StreamSources({
 
   const renderStreamItem = (stream: StreamSource, sourceName: string) => (
     <Space key={stream.url} style={{ width: "100%", alignItems: "center" }} wrap>
-      <Button
-        type="primary"
-        onClick={() => handlePlay(stream, sourceName)}
-        icon={<Icon name="play" />}
-      >
-        Lire {stream.quality}
-      </Button>
-      <span className="fine">{stream.type === "iframe" ? "Lecteur intégré" : stream.type.toUpperCase()}</span>
-      {stream.type !== "iframe" && (
+      {!stream.error && (
+        <Button
+          type="primary"
+          onClick={() => handlePlay(stream, sourceName)}
+          icon={<Icon name="play" />}
+        >
+          Lire {stream.quality}
+        </Button>
+      )}
+      {stream.error && (
+        <Button
+          onClick={() => openExternal(stream.url)}
+          icon={<Icon name="external" />}
+        >
+          Ouvrir dans le navigateur
+        </Button>
+      )}
+      <span className="fine">{stream.label ?? (stream.type === "iframe" ? "Lecteur intégré" : stream.type.toUpperCase())}</span>
+      {stream.type !== "iframe" && !stream.error && (
         <Button
           onClick={() => handleDownload(stream, sourceName)}
           icon={<Icon name="download" />}
@@ -219,7 +229,7 @@ export function StreamSources({
         open={!!playingStream}
         onOk={() => setPlayingStream(null)}
         onCancel={() => setPlayingStream(null)}
-        title={`${playingStream?.sourceName} - ${playingStream?.stream.quality}`}
+        title={`${playingStream?.sourceName} - ${playingStream?.stream.label ?? playingStream?.stream.quality}`}
         width={800}
         footer={null}
         centered
@@ -235,6 +245,7 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [iframeError, setIframeError] = useState<string | null>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   useEffect(() => {
@@ -299,10 +310,40 @@ function VideoPlayer({ stream }: { stream: StreamSource }) {
         <iframe
           ref={iframeRef}
           src={stream.url}
+          referrerPolicy={stream.noReferrer ? "no-referrer" : undefined}
           allow="encrypted-media; autoplay *; fullscreen *"
           allowFullScreen
           style={{ width: "100%", height: "100%", border: "none" }}
+          onError={() => setIframeError("Le lecteur intégré n'a pas pu se charger.")}
+          onLoad={() => setIframeError(null)}
         />
+        {iframeError && (
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(0,0,0,0.8)",
+              color: "white",
+              padding: 24,
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            <Text type="secondary" style={{ textAlign: "center" }}>{iframeError}</Text>
+            <Button
+              onClick={() => openExternal(stream.url)}
+              icon={<Icon name="external" />}
+            >
+              Ouvrir dans le navigateur
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

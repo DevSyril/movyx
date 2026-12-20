@@ -15,15 +15,17 @@ export function Rail({ title, action, children }: { title: string; action?: Reac
   );
 }
 
-export function PosterTrack({ items, metaFor, progressFor }: {
+export function PosterTrack({ items, metaFor, progressFor, pathFor }: {
   items: MediaItem[];
   metaFor?: (i: MediaItem) => string | undefined;
   progressFor?: (i: MediaItem) => number | undefined;
+  /** Address of a card, when not the title's page. */
+  pathFor?: (i: MediaItem) => string | undefined;
 }) {
   return (
     <div className="rail__track">
       {items.map((item) => (
-        <MediaCard key={`${item.source}:${item.kind}:${item.id}`} item={item} meta={metaFor?.(item)} progress={progressFor?.(item)} />
+        <MediaCard key={`${item.source}:${item.kind}:${item.id}`} item={item} meta={metaFor?.(item)} progress={progressFor?.(item)} to={pathFor?.(item)} />
       ))}
     </div>
   );

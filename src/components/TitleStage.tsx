@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Select, Spin } from "antd";
-import type { StreamSource } from "../plugins/types";
+import type { StreamLanguage, StreamSource } from "../plugins/types";
 import { Icon } from "./Icon";
+import { LanguageFlag, languageName } from "./LanguageFlag";
 import { VideoPlayer } from "./VideoPlayer";
-import { Loader } from "./Loader";
+import { trackEmbeddedPlayer, type PlaybackTracking } from "../history/embedded";
 
 export interface StageStream {
   sourceId: string;
@@ -31,12 +32,10 @@ interface TitleStageProps {
   download?: DownloadAction;
   /** Shown in the side panel, under the source (the download quality). */
   downloadOptions?: React.ReactNode;
-  /** Address to load for the current embedded player, when it carries options. */
-  embedUrl?: string;
-  /** Audio language control, shown in the side panel. */
-  language?: React.ReactNode;
-  /** Set while the player reloads (language change): shown on a loader over it. */
-  reloading?: string;
+  /** Where to start the video, and who to tell its position. */
+  tracking?: PlaybackTracking;
+  /** What is playing (the episode): the player starts afresh when it changes. */
+  playId?: string;
 }
 
 export interface DownloadAction {
@@ -53,7 +52,7 @@ export interface DownloadAction {
  * collapsible side panel for episodes and players.
  */
 export function TitleStage(props: TitleStageProps) {
-  const { title, cover, blurCover, info, playing, onClose, streams, current, onSelect, isLoading = false, episodes, download, downloadOptions, embedUrl, language, reloading } = props;
+  const { title, cover, blurCover, info, playing, onClose, streams, current, onSelect, isLoading = false, episodes, download, downloadOptions, tracking, playId } = props;
   const [panelOpen, setPanelOpen] = useState(true);
 
   if (!playing) {
@@ -69,25 +68,13 @@ export function TitleStage(props: TitleStageProps) {
     <section id="title-stage" className="title-stage title-stage--playing" aria-label="Lecteur">
       <div className="title-stage__screen">
         {current && current.stream.type !== "iframe" ? (
-          <VideoPlayer key={current.stream.url} source={current.stream} fill />
+          <VideoPlayer key={`${playId}|${current.stream.url}`} source={current.stream} fill tracking={tracking} />
         ) : current ? (
-          <iframe
-            key={embedUrl ?? current.stream.url}
-            src={embedUrl ?? current.stream.url}
-            title={`${title} — ${current.sourceName}`}
-            allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="origin"
-          />
+          <EmbeddedPlayer key={`${playId}|${current.stream.url}`} stream={current.stream} title={`${title} — ${current.sourceName}`} tracking={tracking} />
         ) : (
           <div className="title-stage__empty">
             {isLoading && <Spin size="large" />}
-            <span className="fine">{isLoading ? "Recherche des sources…" : "Aucune source disponible."}</span>
-          </div>
-        )}
-        {reloading && (
-          <div className="title-stage__reloading">
-            <Loader label={reloading} compact />
+            <span className="fine">{isLoading ? "Recherche des lecteurs…" : "Aucun lecteur disponible."}</span>
           </div>
         )}
       </div>
@@ -115,7 +102,7 @@ export function TitleStage(props: TitleStageProps) {
         >
           <Icon name={panelOpen ? "chevron-left" : "chevron-right"} size={18} />
           {/* Phone only: the panel sits under the video and folds down behind this bar. */}
-          <span className="stage-panel__toggle-label">{episodes ? "Épisodes et source" : "Source et téléchargement"}</span>
+          <span className="stage-panel__toggle-label">{episodes ? "Épisodes et lecteur" : "Lecteur et téléchargement"}</span>
         </button>
         <div className="stage-panel__body" inert={!panelOpen}>
           <button type="button" className="stage-panel__back" onClick={onClose}>
@@ -123,30 +110,24 @@ export function TitleStage(props: TitleStageProps) {
           </button>
           {(streams.length > 0 || isLoading) && (
             <div className="stage-panel__section">
-              <h3 className="stage-panel__label">Source</h3>
+              <h3 className="stage-panel__label">Lecteur</h3>
               <Select
-                aria-label="Source"
+                aria-label="Lecteur"
                 value={current?.stream.url}
-                placeholder={isLoading ? "Recherche des sources…" : "Aucune source"}
+                placeholder={isLoading ? "Recherche des lecteurs…" : "Aucun lecteur"}
                 loading={isLoading}
                 onChange={(url: string) => {
                   const s = streams.find((x) => x.stream.url === url);
                   if (s) onSelect(s);
                 }}
-                options={groupBySource(streams)}
+                options={playerOptions(streams)}
                 labelRender={({ value }) => {
                   const s = streams.find((x) => x.stream.url === value);
-                  return s ? `${s.sourceName} · ${streamLabel(s.stream)}` : null;
+                  return s ? <StreamName name={streamLabel(s)} language={s.stream.language} /> : null;
                 }}
                 getPopupContainer={(el) => el.parentElement ?? document.body}
                 style={{ width: "100%" }}
               />
-            </div>
-          )}
-          {language && (
-            <div className="stage-panel__section">
-              <h3 className="stage-panel__label">Langue</h3>
-              <div className="stage-panel__quality">{language}</div>
             </div>
           )}
           {downloadOptions && (
@@ -162,16 +143,50 @@ export function TitleStage(props: TitleStageProps) {
   );
 }
 
-const TYPE_LABEL: Record<StreamSource["type"], string> = { iframe: "intégré", hls: "HLS", mp4: "MP4", dash: "DASH" };
-
-const streamLabel = (s: StreamSource) => `${s.quality} (${TYPE_LABEL[s.type]})`;
-
-function groupBySource(streams: StageStream[]) {
-  const groups = new Map<string, { label: string; options: { value: string; label: string }[] }>();
-  for (const s of streams) {
-    const g = groups.get(s.sourceId) ?? { label: s.sourceName, options: [] };
-    g.options.push({ value: s.stream.url, label: streamLabel(s.stream) });
-    groups.set(s.sourceId, g);
-  }
-  return [...groups.values()];
+/** A site's own player. The position goes through the script injected in it, in the app only. */
+function EmbeddedPlayer({ stream, title, tracking }: { stream: StreamSource; title: string; tracking?: PlaybackTracking }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const latest = useRef(tracking);
+  latest.current = tracking;
+  useEffect(
+    () =>
+      trackEmbeddedPlayer(() => frame.current?.contentWindow, {
+        resumeAt: () => (latest.current ? latest.current.resumeAt() : 0),
+        onProgress: (p) => latest.current?.onProgress(p),
+      }),
+    [],
+  );
+  return (
+    <iframe
+      ref={frame}
+      src={stream.url}
+      title={title}
+      allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
+      allowFullScreen
+      referrerPolicy={stream.noReferrer ? "no-referrer" : "origin"}
+    />
+  );
 }
+
+const TYPE_LABEL: Record<StreamSource["type"], string> = { iframe: "", hls: " (HLS)", mp4: " (MP4)", dash: " (DASH)" };
+
+/** The player's own name; the site it was found on only when it has none. */
+const streamLabel = ({ sourceName, stream }: StageStream) =>
+  `${stream.label ?? `${sourceName} · ${stream.quality}`}${TYPE_LABEL[stream.type]}`;
+
+const StreamName = ({ name, language }: { name: string; language?: StreamLanguage }) => (
+  <span className="stream-name">
+    <span className="stream-name__text">{name}</span>
+    <LanguageFlag language={language} />
+  </span>
+);
+
+const playerOptions = (streams: StageStream[]) =>
+  streams.map((s) => {
+    const name = streamLabel(s);
+    return {
+      value: s.stream.url,
+      label: <StreamName name={name} language={s.stream.language} />,
+      title: `${name} – ${languageName(s.stream.language)}`,
+    };
+  });

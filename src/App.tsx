@@ -15,6 +15,7 @@ import { WatchlistPage } from "./pages/WatchlistPage";
 import { NightsPage } from "./pages/NightsPage";
 import { NightDetailPage } from "./pages/NightDetailPage";
 import { FootballPage } from "./pages/FootballPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { theme } from "./theme";
 
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/title/:source/:kind/:id" element={<TitlePage />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
+          <Route path="/history" element={<HistoryPage />} />
           <Route path="/nights" element={<NightsPage />} />
           <Route path="/nights/:id" element={<NightDetailPage />} />
           <Route path="/football" element={<FootballPage />} />

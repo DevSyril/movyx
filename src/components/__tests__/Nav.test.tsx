@@ -10,6 +10,7 @@ describe("Nav", () => {
       [/accueil/i, "/"],
       [/explorer/i, "/browse"],
       [/watchlist/i, "/watchlist"],
+      [/historique/i, "/history"],
       [/soirées/i, "/nights"],
       [/foot/i, "/football"],
       [/téléchargements/i, "/downloads"],

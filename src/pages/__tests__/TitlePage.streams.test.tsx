@@ -107,10 +107,10 @@ describe("TitlePage - stage and sources", () => {
     // no iframe stream: the first stream plays as direct video
     await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://movy.sx/video.m3u8"));
 
-    await user.click(screen.getByRole("combobox", { name: /source/i }));
-    expect(await screen.findByTitle("720p (MP4)")).toBeInTheDocument();
-    expect(screen.getByTitle("720p (HLS)")).toBeInTheDocument();
-    await user.click(screen.getByTitle("480p (MP4)"));
+    await user.click(screen.getByRole("combobox", { name: /lecteur/i }));
+    expect(await screen.findByTitle(/· 720p \(MP4\)/)).toBeInTheDocument();
+    expect(screen.getByTitle(/· 720p \(HLS\)/)).toBeInTheDocument();
+    await user.click(screen.getByTitle(/· 480p \(MP4\)/));
     await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://french-stream.net/video.mp4"));
   });
 
@@ -134,7 +134,7 @@ describe("TitlePage - stage and sources", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /regarder/i }));
-    expect((await screen.findAllByText(/recherche des sources/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/recherche des lecteurs/i)).length).toBeGreaterThan(0);
 
     resolveStreams!([{ url: "https://movy.sx/video.mp4", quality: "1080p", type: "mp4" }]);
     await waitFor(() => expect(screen.getByTestId("video")).toHaveAttribute("src", "https://movy.sx/video.mp4"));
@@ -157,7 +157,7 @@ describe("TitlePage - stage and sources", () => {
 
     const { TitlePage: TitlePageError } = await import("../TitlePage");
     renderAt(<TitlePageError />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
-    expect(await screen.findByRole("button", { name: /aucune source/i })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /aucun lecteur/i })).toBeDisabled();
   });
 
   it("shows the cover first, then the embedded player once Play is clicked", async function() {
@@ -200,9 +200,27 @@ describe("TitlePage - stage and sources", () => {
     expect(screen.getByRole("button", { name: /ouvrir le panneau/i })).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("button", { name: /ouvrir le panneau/i }));
 
-    await user.click(screen.getByRole("combobox", { name: /source/i }));
-    await user.click(await screen.findByTitle("alt (intégré)"));
+    await user.click(screen.getByRole("combobox", { name: /lecteur/i }));
+    await user.click(await screen.findByTitle(/· alt/));
     expect(await screen.findByTitle(/dune — vidy\.st/i)).toHaveAttribute("src", "https://vidy.st/movie/1?alt");
+  });
+
+  it("keeps vidy as the default player when another embedded source arrives first in the list", async function() {
+    vi.resetModules();
+    const plugin = (id: string, url: string) => ({
+      id, name: id, baseUrl: url, supports: ["movie"], search: vi.fn(), details: vi.fn(),
+      streams: async () => [{ url, quality: "Auto", type: "iframe" as const }],
+    });
+    vi.doMock("../../plugins/registry", () => ({
+      getPluginsForKind: () => [plugin("frenchStream", "https://vidzy.org/embed-v.html"), plugin("vidy", "https://www.vidy.st/movie/1")],
+    }));
+    vi.doMock("../../media/tmdb", tmdbDune);
+    vi.doMock("../../lib/settings", keyedSettings);
+
+    const { TitlePage: TitlePageBoth } = await import("../TitlePage");
+    renderAt(<TitlePageBoth />, { path: "/title/:source/:kind/:id", route: "/title/tmdb/movie/1" });
+    await userEvent.setup().click(await screen.findByRole("button", { name: /regarder/i }));
+    expect(await screen.findByTitle(/dune — vidy/i)).toHaveAttribute("src", "https://www.vidy.st/movie/1");
   });
 
   it("series: the episode picker drives the embedded player", async function() {

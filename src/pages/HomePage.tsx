@@ -10,6 +10,8 @@ import { listFollowed } from "../football/repo";
 import { isFinished, teamMatches, type Match } from "../football/footballData";
 import { MatchRow } from "../football/MatchList";
 import { formatNightDate } from "../nights/format";
+import { listHistory, type HistoryEntry } from "../history/repo";
+import { episodeLabel, formatTime, resumePath, resumePoint, toResume } from "../history/resume";
 import { formatProgress } from "../watchlist/progress";
 import { errorKind } from "../lib/http";
 import { KIND_LABEL, type MediaItem, type Source } from "../media/types";
@@ -74,6 +76,27 @@ function Billboard({ item }: { item?: MediaItem }) {
   );
 }
 
+/** What was being watched: each card starts playing where it was left. */
+function ResumeRail({ entries }: { entries: HistoryEntry[] }) {
+  const entryOf = (i: MediaItem) => entries.find((e) => e.source === i.source && e.kind === i.kind && e.id === i.id)!;
+  return (
+    <Rail title="Reprendre" action={<Link to="/history" className="rail__more">Tout l'historique</Link>}>
+      <PosterTrack
+        items={entries}
+        pathFor={(i) => resumePath(entryOf(i))}
+        metaFor={(i) => {
+          const point = resumePoint(entryOf(i))!;
+          return [episodeLabel(point.episode), point.position > 0 ? formatTime(point.position) : "épisode suivant"].filter(Boolean).join(" · ");
+        }}
+        progressFor={(i) => {
+          const e = entryOf(i);
+          return e.finished ? undefined : e.position / e.duration;
+        }}
+      />
+    </Rail>
+  );
+}
+
 export function HomePage() {
   const { settings } = useSettings();
   const tmdbKey = settings?.tmdbKey ?? "";
@@ -81,6 +104,7 @@ export function HomePage() {
 
   const nights = useQuery({ queryKey: ["nights"], queryFn: listNights });
   const watching = useQuery({ queryKey: ["watchlist", "watching"], queryFn: () => listWatchlist("watching") });
+  const history = useQuery({ queryKey: ["history", "all"], queryFn: listHistory });
   const trending = useQuery({ queryKey: ["trending-tmdb", tmdbKey], enabled: !!tmdbKey, queryFn: () => trendingTmdb(tmdbKey) });
   const upcoming = useQuery({ queryKey: ["upcoming-tmdb", tmdbKey, settings?.region], enabled: !!tmdbKey, queryFn: () => upcomingTmdb(tmdbKey, settings!.region) });
   const anime = useQuery({ queryKey: ["trending-anilist"], queryFn: () => trendingAnilist() });
@@ -99,11 +123,14 @@ export function HomePage() {
     .sort((a, b) => a.utcDate.localeCompare(b.utcDate))
     .slice(0, 5);
   const featured = [...(trending.data ?? []), ...(anime.data ?? [])].find((i) => i.backdrop);
+  const resumable = toResume(history.data ?? []).slice(0, 20);
   const watchingItems = watching.data ?? [];
 
   return (
     <div>
       <Billboard item={featured} />
+
+      {resumable.length > 0 && <ResumeRail entries={resumable} />}
 
       {next && (
         <Rail title="Prochaine soirée" action={<Link to="/nights" className="rail__more">Toutes les soirées</Link>}>
@@ -115,7 +142,7 @@ export function HomePage() {
       )}
 
       {watchingItems.length > 0 && (
-        <Rail title="Reprendre">
+        <Rail title="En cours dans ta watchlist">
           <PosterTrack
             items={watchingItems}
             metaFor={(i) => {

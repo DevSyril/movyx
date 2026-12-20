@@ -16,11 +16,23 @@ vi.mock("../nights/repo", () => ({
   ],
 }));
 vi.mock("../watchlist/repo", () => ({ listWatchlist: async () => [] }));
+vi.mock("../history/repo", () => ({
+  listHistory: async () => [
+    { source: "tmdb", kind: "tv", id: "9", title: "Severance", episode: { season: 1, episode: 3 }, position: 600, duration: 3000, finished: false, next: null, watchedAt: "2026-12-19T20:00:00Z" },
+  ],
+}));
 vi.mock("../football/repo", () => ({ listFollowed: async () => [] }));
 
 import { HomePage } from "./HomePage";
 
 describe("HomePage", () => {
+  it("offers to go on with what was being watched", async () => {
+    renderAt(<HomePage />);
+    const card = await screen.findByRole("link", { name: /severance/i });
+    expect(card).toHaveAttribute("href", "/title/tmdb/tv/9?play=1&s=1&e=3");
+    expect(card).toHaveTextContent("S1 É3 · 10:00");
+  });
+
   it("HomePage renders sections independently", async () => {
     renderAt(<HomePage />);
     await screen.findByText("Tendances films & séries");

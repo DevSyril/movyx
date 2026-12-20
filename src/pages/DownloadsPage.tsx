@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isAndroid } from "../lib/platform";
+import { isAndroid, isTauri } from "../lib/platform";
 import { Tag, Button, Progress, Empty, Typography, message, Popconfirm } from "antd";
 import { KIND_LABEL, type MediaKind } from "../media/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,10 @@ import {
   deleteDownload,
   openDownloadFolder,
 } from "../api/download";
+import { DownloadFolder } from "../components/DownloadFolder";
+import { nextEpisode } from "../components/EpisodePicker";
+import { useTitleHistory, useWatchTracking } from "../history/useWatchTracking";
+import type { MediaDetails } from "../media/types";
 import { VideoModal } from "../components/VideoModal";
 import type { Download } from "../api/download";
 import { Icon } from "../components/Icon";
@@ -51,6 +55,21 @@ function formatBytes(bytes: number): string {
 function formatSpeed(bytesPerSec: number | undefined): string {
   if (!bytesPerSec) return "";
   return formatBytes(bytesPerSec) + "/s";
+}
+
+/** A download playing from disk; its position is kept when its title is known. */
+function DownloadPlayer({ record, sheet, onClose }: { record: Download; sheet?: MediaDetails; onClose: () => void }) {
+  const history = useTitleHistory(sheet);
+  const episode = record.season != null && record.episode != null ? { season: record.season, episode: record.episode } : null;
+  const { resumeAt, onProgress } = useWatchTracking({
+    item: sheet,
+    episode,
+    next: sheet && episode && nextEpisode(sheet.seasons, sheet.totalUnits, episode) || null,
+    history,
+    playing: true,
+  });
+  if (sheet && !history) return null; // the position to start at is being read
+  return <VideoModal open onClose={onClose} source={localStream(record)} title={record.title} tracking={{ resumeAt, onProgress }} />;
 }
 
 export function DownloadsPage() {
@@ -240,6 +259,8 @@ export function DownloadsPage() {
         Téléchargements
       </Title>
 
+      {isTauri() && !isAndroid() && <DownloadFolder />}
+
       {isLoading ? (
         <div data-testid="loading-spinner">
           <Loader label="Chargement des téléchargements…" />
@@ -255,7 +276,7 @@ export function DownloadsPage() {
       )}
 
       {playing && (
-        <VideoModal open onClose={() => setPlaying(null)} source={localStream(playing)} title={playing.title} />
+        <DownloadPlayer record={playing} sheet={sheets?.get(`${playing.kind}:${playing.mediaId}`)} onClose={() => setPlaying(null)} />
       )}
     </div>
   );
